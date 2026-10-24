@@ -1,0 +1,106 @@
+{
+  "trellis_01_foot_pad.obj": {
+    "mesh_file": "trellis_01_foot_pad.obj",
+    "vertex_count": 11644,
+    "face_count": 11644,
+    "bbox_min_mm": [
+      -55.99,
+      -0.0,
+      -70.65
+    ],
+    "bbox_max_mm": [
+      55.99,
+      78.72,
+      109.82
+    ],
+    "extents_mm": [
+      111.98,
+      78.72,
+      180.47
+    ],
+    "centroid_mm": [
+      0.0,
+      39.36,
+      19.59
+    ],
+    "yz_slice_sample_count": 2910
+  },
+  "trellis_02_lower_strut.obj": {
+    "mesh_file": "trellis_02_lower_strut.obj",
+    "vertex_count": 8376,
+    "face_count": 8374,
+    "bbox_min_mm": [
+      -37.0,
+      32.0,
+      -113.85
+    ],
+    "bbox_max_mm": [
+      37.0,
+      173.85,
+      23.36
+    ],
+    "extents_mm": [
+      74.0,
+      141.85,
+      137.21
+    ],
+    "centroid_mm": [
+      0.0,
+      102.92,
+      -45.24
+    ],
+    "yz_slice_sample_count": 1986
+  },
+  "trellis_03_upper_housing.obj": {
+    "mesh_file": "trellis_03_upper_housing.obj",
+    "vertex_count": 8344,
+    "face_count": 8344,
+    "bbox_min_mm": [
+      -26.0,
+      138.76,
+      -118.0
+    ],
+    "bbox_max_mm": [
+      26.0,
+      285.75,
+      -14.37
+    ],
+    "extents_mm": [
+      52.0,
+      146.98,
+      103.63
+    ],
+    "centroid_mm": [
+      0.0,
+      212.26,
+      -66.18
+    ],
+    "yz_slice_sample_count": 2086
+  },
+  "trellis_04_hydraulic_actuator.obj": {
+    "mesh_file": "trellis_04_hydraulic_actuator.obj",
+    "vertex_count": 7048,
+    "face_count": 7048,
+    "bbox_min_mm": [
+      -17.72,
+      55.64,
+      -53.98
+    ],
+    "bbox_max_mm": [
+      17.72,
+      253.98,
+      44.36
+    ],
+    "extents_mm": [
+      35.43,
+      198.34,
+      98.34
+    ],
+    "centroid_mm": [
+      0.0,
+      154.81,
+      -4.81
+    ],
+    "yz_slice_sample_count": 1762
+  }
+}
