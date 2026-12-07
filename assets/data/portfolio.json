@@ -531,130 +531,174 @@
         ]
     },
     {
-        "id": 22200800,
-        "title": "Synthetic Morphology",
-        "hash_id": "rla1PG",
-        "description": "<p>Experimenting using ML(comfyUI) controlnet workflows to enhance renders using traditionally modeled/textured assets. Also expediting asset generation process using ML within comfyUI environment.</p>",
-        "created_at": "2026-04-16T06:27:34.892-05:00",
-        "views_count": 65,
-        "likes_count": 4,
-        "software_items": [
-            "ComfyUI",
-            "Blender",
-            "ZBrush"
-        ],
-        "tags": [
-            "ml 3d assets",
-            "machine learning",
-            "concept",
-            "synthetic morphology"
-        ],
-        "categories": [
-            "ML 3D Assets"
-        ],
-        "assets": [
-            {
-                "id": 98390215,
-                "title": "",
-                "asset_type": "image",
-                "width": 1280,
-                "height": 720,
-                "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/390/215/large/harsh-borah-39274.jpg?1776926821",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98180266,
-                "title": "animated asset + ML(Local) fused workflow",
-                "asset_type": "video_clip",
-                "width": 1920,
-                "height": 1080,
-                "image_url": "https://cdna.artstation.com/p/assets/video_clips/images/098/180/266/large/harsh-borah-thumb.jpg?1776339415",
-                "viewport_type": null,
-                "has_embedded_player": true,
-                "player_embedded": "<iframe src='https://www.artstation.com/api/v2/animation/video_clips/545b6cfd-c314-4ede-83e6-865fd6b8ac24/embed.html?s=75d19e8e23241bb38caa8e1e42b9ac97d4e02a3cbfcd93f353c1c02af602cf37&t=1779270540' width='1920' height='1080' frameborder='0' allowfullscreen allows='autoplay; fullscreen' style='max-width: 1920px; max-height: 1080px;'></iframe>",
-                "video_url": "https://cdn.artstation.com/p/video_sources/003/224/250/hovership.mp4"
-            },
-            {
-                "id": 98180298,
-                "title": "ZBrush/Blender (cycles)",
-                "asset_type": "image",
-                "width": 1655,
-                "height": 1291,
-                "image_url": "https://cdna.artstation.com/p/assets/images/images/098/180/298/large/harsh-borah-robot01.jpg?1776338588",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98180302,
-                "title": "ZBrush/Blender (cycles)",
-                "asset_type": "image",
-                "width": 1655,
-                "height": 1291,
-                "image_url": "https://cdna.artstation.com/p/assets/images/images/098/180/302/large/harsh-borah-robot02.jpg?1776338592",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98180305,
-                "title": "ZBrush/Blender (cycles)",
-                "asset_type": "image",
-                "width": 1655,
-                "height": 1291,
-                "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/180/305/large/harsh-borah-robot04.jpg?1776338596",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98180309,
-                "title": "ZBrush/Blender (cycles)",
-                "asset_type": "image",
-                "width": 1655,
-                "height": 1291,
-                "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/180/309/large/harsh-borah-robot06.jpg?1776338602",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98180311,
-                "title": "ZBrush/Blender (cycles)",
-                "asset_type": "image",
-                "width": 1655,
-                "height": 1291,
-                "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/180/311/large/harsh-borah-robot07.jpg?1776338606",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98180315,
-                "title": "ZBrush/Blender (cycles)",
-                "asset_type": "image",
-                "width": 1655,
-                "height": 1291,
-                "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/180/315/large/harsh-borah-robot08.jpg?1776338609",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            },
-            {
-                "id": 98393686,
-                "title": "",
-                "asset_type": "image",
-                "width": 2560,
-                "height": 1323,
-                "image_url": "https://cdna.artstation.com/p/assets/images/images/098/393/686/large/harsh-borah-robot19.jpg?1776936270",
-                "viewport_type": null,
-                "has_embedded_player": false,
-                "player_embedded": null
-            }
-        ]
-    },
+    "id": 22200800,
+    "title": "Synthetic Morphology",
+    "hash_id": "rla1PG",
+    "description": "<p>Experimenting using ML(comfyUI) controlnet workflows to enhance renders using traditionally modeled/textured assets. Also expediting asset generation process using ML within comfyUI environment.</p>",
+    "created_at": "2026-04-16T06:27:34.892-05:00",
+    "views_count": 65,
+    "likes_count": 4,
+    "software_items": [
+        "ComfyUI",
+        "Blender",
+        "ZBrush"
+    ],
+    "tags": [
+        "ml 3d assets",
+        "machine learning",
+        "concept",
+        "synthetic morphology"
+    ],
+    "categories": [
+        "ML 3D Assets"
+    ],
+    "assets": [
+        {
+            "id": 98180266,
+            "title": "animated asset + ML(Local) fused workflow",
+            "asset_type": "video_clip",
+            "width": 1920,
+            "height": 1080,
+            "image_url": "https://cdna.artstation.com/p/assets/video_clips/images/098/180/266/large/harsh-borah-thumb.jpg?1776339415",
+            "viewport_type": null,
+            "has_embedded_player": true,
+            "player_embedded": "<iframe src='https://www.artstation.com/api/v2/animation/video_clips/545b6cfd-c314-4ede-83e6-865fd6b8ac24/embed.html?s=ae577cbd8c307af66b304f9fb76c9ba8624c74aafdbfe97694c4791ee70bb8e6&t=1796652031' width='1920' height='1080' frameborder='0' allowfullscreen allows='autoplay; fullscreen' style='max-width: 1920px; max-height: 1080px;'></iframe>",
+            "video_url": "https://cdn.artstation.com/p/video_sources/003/224/250/hovership.mp4"
+        },
+        {
+            "id": 98390215,
+            "title": "",
+            "asset_type": "image",
+            "width": 1280,
+            "height": 720,
+            "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/390/215/large/harsh-borah-39274.webp?1776926821",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 104652859,
+            "title": "Environment Gaussian Splat",
+            "asset_type": "video",
+            "width": 295,
+            "height": 166,
+            "image_url": "https://cdnb.artstation.com/p/assets/videos/images/104/652/859/large/harsh-borah-2234622490-c858d13d60681b5eb85b0838a2448a2226824d4e3b8055d2d4135910f8fec01d-d-295x166.jpg?1796647396",
+            "viewport_type": null,
+            "has_embedded_player": true,
+            "player_embedded": "<iframe src=\"https://player.vimeo.com/video/1253251387?app_id=122963&amp;dnt=1\"   frameborder=\"0\" allow=\"autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" title=\"cyberdock_breakdown_60s_harsh_borah\"></iframe>"
+        },
+        {
+            "id": 98180298,
+            "title": "ZBrush/Blender (cycles)",
+            "asset_type": "image",
+            "width": 1655,
+            "height": 1291,
+            "image_url": "https://cdna.artstation.com/p/assets/images/images/098/180/298/large/harsh-borah-robot01.webp?1776338588",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 98180302,
+            "title": "ZBrush/Blender (cycles)",
+            "asset_type": "image",
+            "width": 1655,
+            "height": 1291,
+            "image_url": "https://cdna.artstation.com/p/assets/images/images/098/180/302/large/harsh-borah-robot02.webp?1776338592",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 98180309,
+            "title": "ZBrush/Blender (cycles)",
+            "asset_type": "image",
+            "width": 1655,
+            "height": 1291,
+            "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/180/309/large/harsh-borah-robot06.webp?1776338602",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 98180311,
+            "title": "ZBrush/Blender (cycles)",
+            "asset_type": "image",
+            "width": 1655,
+            "height": 1291,
+            "image_url": "https://cdnb.artstation.com/p/assets/images/images/098/180/311/large/harsh-borah-robot07.webp?1776338606",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 98393686,
+            "title": "",
+            "asset_type": "image",
+            "width": 2560,
+            "height": 1323,
+            "image_url": "https://cdna.artstation.com/p/assets/images/images/098/393/686/large/harsh-borah-robot19.webp?1776936270",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 104652932,
+            "title": "landing dock concept",
+            "asset_type": "image",
+            "width": 2752,
+            "height": 1536,
+            "image_url": "https://cdna.artstation.com/p/assets/images/images/104/652/932/large/harsh-borah-add-more-details-to-everything-202604291047.jpg?1796647567",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 104652904,
+            "title": "GS render 01",
+            "asset_type": "image",
+            "width": 1920,
+            "height": 1080,
+            "image_url": "https://cdna.artstation.com/p/assets/images/images/104/652/904/large/harsh-borah-03.jpg?1796647476",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 104652905,
+            "title": "GS render 02",
+            "asset_type": "image",
+            "width": 1920,
+            "height": 1080,
+            "image_url": "https://cdnb.artstation.com/p/assets/images/images/104/652/905/large/harsh-borah-04.jpg?1796647480",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 104652906,
+            "title": "GS render 03",
+            "asset_type": "image",
+            "width": 1920,
+            "height": 1080,
+            "image_url": "https://cdnb.artstation.com/p/assets/images/images/104/652/906/large/harsh-borah-05.jpg?1796647485",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        },
+        {
+            "id": 104652908,
+            "title": "GS render 04",
+            "asset_type": "image",
+            "width": 1920,
+            "height": 1080,
+            "image_url": "https://cdnb.artstation.com/p/assets/images/images/104/652/908/large/harsh-borah-06.jpg?1796647491",
+            "viewport_type": null,
+            "has_embedded_player": false,
+            "player_embedded": null
+        }
+    ]
+},
     {
         "id": 19334526,
         "title": "Mountain Lion - Me time",
