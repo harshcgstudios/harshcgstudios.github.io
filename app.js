@@ -183,9 +183,19 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ==========================================================================
        Routing & Page Navigation
        ========================================================================== */
-    function navigateToSection(targetId) {
+    function navigateToSection(targetId, options = {}) {
+        const { updateHash = false, splatModel = null } = options;
+
         // Close details lightbox if active to stop any playing videos/audio
         closeLightbox();
+
+        // Keep browser address bar hash synced when user switches sections
+        if (updateHash && targetId) {
+            const targetHash = targetId === 'splat' && splatModel ? `#splat/${splatModel}` : `#${targetId}`;
+            if (window.location.hash !== targetHash) {
+                history.pushState(null, '', targetHash);
+            }
+        }
 
         // Reset showreel video player to thumbnail layout if navigating away from showreel
         if (targetId !== 'showreel') {
@@ -240,8 +250,15 @@ document.addEventListener('DOMContentLoaded', () => {
             const viewerIframe = document.getElementById(id);
             if (!viewerIframe) return;
             if (targetId === section) {
-                const dataSrc = viewerIframe.getAttribute('data-src');
-                if (dataSrc && (viewerIframe.src === 'about:blank' || !viewerIframe.src || viewerIframe.src.endsWith('about:blank'))) {
+                let dataSrc = viewerIframe.getAttribute('data-src');
+                if (section === 'splat' && dataSrc && splatModel) {
+                    const sep = dataSrc.includes('?') ? '&' : '?';
+                    dataSrc = `${dataSrc}${sep}model=${encodeURIComponent(splatModel)}`;
+                }
+                const isBlank = viewerIframe.src === 'about:blank' || !viewerIframe.src || viewerIframe.src.endsWith('about:blank');
+                const targetAbsUrl = dataSrc ? new URL(dataSrc, window.location.href).href : '';
+                const needsModelSwap = section === 'splat' && splatModel && viewerIframe.src !== targetAbsUrl;
+                if (dataSrc && (isBlank || needsModelSwap)) {
                     viewerIframe.src = dataSrc;
                 }
             } else if (viewerIframe.src && !viewerIframe.src.endsWith('about:blank')) {
@@ -302,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
         item.addEventListener('click', (e) => {
             e.preventDefault();
             const targetId = item.getAttribute('data-target');
-            navigateToSection(targetId);
+            navigateToSection(targetId, { updateHash: true });
         });
     });
 
@@ -905,6 +922,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // URL Routing Helpers for Deep Linking
     const directSectionHashes = new Set(['home', 'portfolio', 'tools', 'anatomy', 'splat', 'showreel', 'resume', 'contact']);
 
+    function applySectionHash(hash) {
+        const splatMatch = hash.match(/^#\/?splat\/([a-zA-Z0-9_-]+)$/);
+        if (splatMatch) {
+            navigateToSection('splat', { splatModel: splatMatch[1] });
+            return true;
+        }
+        const sectionId = hash.replace(/^#\/?/, '');
+        if (directSectionHashes.has(sectionId)) {
+            navigateToSection(sectionId);
+            return true;
+        }
+        return false;
+    }
+
     function handleInitialHash() {
         const hash = window.location.hash;
         const match = hash.match(/^#\/?project\/([a-zA-Z0-9_-]+)$/);
@@ -914,10 +945,7 @@ document.addEventListener('DOMContentLoaded', () => {
             openProjectDetails(projectId, false);
             return;
         }
-        const sectionId = hash.replace(/^#\/?/, '');
-        if (directSectionHashes.has(sectionId)) {
-            navigateToSection(sectionId);
-        }
+        applySectionHash(hash);
     }
 
     // Listen for hash changes (e.g. back/forward browser buttons)
@@ -929,9 +957,22 @@ document.addEventListener('DOMContentLoaded', () => {
             openProjectDetails(projectId, false);
         } else {
             closeLightbox(false);
-            const sectionId = hash.replace(/^#\/?/, '');
-            if (directSectionHashes.has(sectionId)) {
-                navigateToSection(sectionId);
+            if (!applySectionHash(hash) && !hash) {
+                navigateToSection('home');
+            }
+        }
+    });
+
+    // Keep #splat/<model> hash in sync when selecting an asset inside the embedded Splat Viewer
+    window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin) return;
+        const splatIframe = document.getElementById('splat-iframe');
+        if (!splatIframe || event.source !== splatIframe.contentWindow) return;
+        const data = event.data;
+        if (data && data.type === 'splat:modelChange' && typeof data.model === 'string' && /^[a-zA-Z0-9_-]+$/.test(data.model)) {
+            const nextHash = `#splat/${data.model}`;
+            if (window.location.hash !== nextHash) {
+                history.replaceState(null, '', nextHash);
             }
         }
     });

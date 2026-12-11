@@ -737,7 +737,9 @@
                             if (m.id === currentModelId) return;
                             currentModelId = m.id;
                             syncActiveCard(m.id);
-                            if (!isEmbedded) {
+                            if (isEmbedded) {
+                                window.parent.postMessage({ type: 'splat:modelChange', model: m.id }, window.location.origin);
+                            } else {
                                 const nextUrl = new URL(window.location.href);
                                 nextUrl.searchParams.set('model', m.id);
                                 history.replaceState(null, '', nextUrl.href);
