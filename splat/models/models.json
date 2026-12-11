@@ -1,0 +1,76 @@
+{
+  "default": "troll_walk_4d",
+  "models": [
+    {
+      "id": "troll_walk_4d",
+      "title": "Troll Walk Cycle",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/troll_walk_4d.webp",
+      "content": "../models/troll_walk_4d.sogst",
+      "settings": "../models/troll_walk_4d.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "armored_orc",
+      "title": "Armored Orc",
+      "badge": "3D",
+      "meta": "Static 3D Gaussian Splat · 267k splats · Orbit Turntable",
+      "thumb": "thumbs/armored_orc_4d.webp",
+      "content": "../models/armored_orc_static.compressed.ply",
+      "settings": "../models/armored_orc_static.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "woman_1956_4d",
+      "title": "1956 Woman Walker",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/woman_1956_4d.webp",
+      "content": "../models/woman_1956_4d.sogst",
+      "settings": "../models/woman_1956_4d.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "man_1954_4d",
+      "title": "1954 Man Walker",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/man_1954_4d.webp",
+      "content": "../models/man_1954_4d.sogst",
+      "settings": "../models/man_1954_4d.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "orc_bust",
+      "title": "Armored Orc Bust",
+      "badge": "3D",
+      "meta": "Static 3D Gaussian Splat · 375k splats · SH3",
+      "thumb": "thumbs/orc_bust.webp",
+      "content": "../models/orc_bust_static.compressed.ply",
+      "settings": "../models/orc_bust_static.settings.json",
+      "sogstrot": "0,0,0",
+      "noanim": true
+    },
+    {
+      "id": "orc_roar_4d",
+      "title": "Orc Battle Roar",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/orc_roar_4d.webp",
+      "content": "../models/orc_roar_4d.sogst",
+      "settings": "../models/orc_roar_4d.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "orc_walk_4d",
+      "title": "Orc Walk Cycle",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/orc_walk_4d.webp",
+      "content": "../models/orc_walk_4d.sogst",
+      "settings": "../models/orc_walk_4d.settings.json",
+      "sogstrot": "0,0,0"
+    }
+  ]
+}

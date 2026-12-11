@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>4D Gaussian Splat Viewer — Harsh Borah</title>
+    <meta name="description" content="Interactive 4D & 3D Gaussian Splat viewer showcasing animated volumetric character captures by Harsh Borah." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --bg-obsidian: #07090d;
+            --bg-bar: rgba(11, 14, 20, 0.94);
+            --bg-rail: rgba(9, 12, 17, 0.96);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-cyan: rgba(0, 240, 255, 0.35);
+            --accent-cyan: #00f0ff;
+            --text-primary: #f5f7fa;
+            --text-secondary: #9aa4b2;
+            --text-muted: #667080;
+            --rail-width: 176px;
+        }
+
+        body.is-embedded {
+            --rail-width: 158px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg-obsidian);
+            color: var(--text-primary);
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        }
+
+        .splat-shell {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            background: #000;
+        }
+
+        .splat-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            background: var(--bg-bar);
+            border-bottom: 1px solid var(--border-subtle);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            flex-shrink: 0;
+            z-index: 5;
+        }
+
+        .splat-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.8rem;
+            font-weight: 500;
+            white-space: nowrap;
+            transition: border-color 0.2s, color 0.2s, background 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--text-primary);
+            border-color: var(--border-cyan);
+            background: rgba(0, 240, 255, 0.08);
+        }
+
+        .is-embedded .back-link {
+            display: none;
+        }
+
+        .rail-toggle {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 500;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s, background 0.2s;
+        }
+
+        .rail-toggle.visible {
+            display: inline-flex;
+        }
+
+        .rail-toggle:hover,
+        .rail-toggle[aria-expanded="true"] {
+            color: var(--accent-cyan);
+            border-color: var(--border-cyan);
+            background: rgba(0, 240, 255, 0.08);
+        }
+
+        .stage-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-cyan);
+            flex-shrink: 0;
+        }
+
+        .title-group {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            min-width: 0;
+            flex-wrap: nowrap;
+        }
+
+        .stage-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.96rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stage-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.71rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .splat-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .bar-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: border-color 0.2s, background 0.2s, color 0.2s;
+        }
+
+        .bar-btn:hover {
+            border-color: var(--border-cyan);
+            background: rgba(0, 240, 255, 0.1);
+            color: var(--accent-cyan);
+        }
+
+        .bar-btn.accent {
+            border-color: var(--border-cyan);
+            background: rgba(0, 240, 255, 0.08);
+            color: var(--accent-cyan);
+        }
+
+        .bar-btn.accent:hover {
+            background: rgba(0, 240, 255, 0.16);
+        }
+
+        .bar-btn.copied {
+            border-color: rgba(52, 211, 153, 0.55);
+            background: rgba(52, 211, 153, 0.12);
+            color: #6ee7b7;
+        }
+
+        body:not(.is-embedded) .fullscreen-link {
+            display: none;
+        }
+
+        .engine-credit {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 5px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: color 0.2s, border-color 0.2s;
+            white-space: nowrap;
+        }
+
+        .engine-credit:hover {
+            color: var(--text-secondary);
+            border-color: var(--border-subtle);
+        }
+
+        /* Main split: left thumbnail rail + right 3D stage */
+        .splat-workspace {
+            display: flex;
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            background: #000;
+        }
+
+        .thumb-rail {
+            display: none;
+            flex-direction: column;
+            width: var(--rail-width);
+            flex-shrink: 0;
+            background: var(--bg-rail);
+            border-right: 1px solid var(--border-subtle);
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .thumb-rail.has-items {
+            display: flex;
+        }
+
+        .thumb-rail.collapsed {
+            display: none;
+        }
+
+        .rail-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.66rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .rail-count {
+            color: var(--text-secondary);
+        }
+
+        .thumb-list {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding: 6px 10px 12px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            flex: 1 1 auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+        }
+
+        .thumb-list::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+
+        .thumb-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 99px;
+        }
+
+        .thumb-card {
+            position: relative;
+            display: block;
+            width: 100%;
+            aspect-ratio: 1 / 0.94;
+            flex-shrink: 0;
+            border-radius: 11px;
+            overflow: hidden;
+            border: 1.5px solid rgba(255, 255, 255, 0.08);
+            background: #0f131a;
+            cursor: pointer;
+            padding: 0;
+            text-align: left;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        .thumb-card:hover {
+            border-color: rgba(0, 240, 255, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .thumb-card.active {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.28), 0 8px 22px rgba(0, 240, 255, 0.14);
+        }
+
+        .thumb-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center top;
+            display: block;
+            transition: transform 0.28s ease, filter 0.2s ease;
+        }
+
+        .thumb-card:hover img {
+            transform: scale(1.045);
+        }
+
+        .thumb-badge {
+            position: absolute;
+            top: 7px;
+            right: 7px;
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: rgba(7, 10, 15, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.6rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            backdrop-filter: blur(6px);
+        }
+
+        .thumb-card.active .thumb-badge {
+            border-color: rgba(0, 240, 255, 0.55);
+            color: var(--accent-cyan);
+            background: rgba(0, 28, 34, 0.84);
+        }
+
+        .thumb-caption {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 22px 9px 7px;
+            background: linear-gradient(to top, rgba(4, 6, 10, 0.92) 0%, rgba(4, 6, 10, 0.56) 58%, transparent 100%);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.76rem;
+            font-weight: 600;
+            line-height: 1.2;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .thumb-card.active .thumb-caption {
+            color: #e6fdff;
+        }
+
+        .thumb-fallback {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            background: radial-gradient(circle at 50% 40%, #1d2430, #0c0f15);
+        }
+
+        .stage-frame-wrap {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 0;
+            background: #000;
+        }
+
+        .stage-frame {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #000;
+        }
+
+        .stage-error {
+            position: absolute;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            color: var(--text-secondary);
+            background: var(--bg-obsidian);
+            font-size: 0.92rem;
+        }
+
+        .stage-error.visible {
+            display: flex;
+        }
+
+        @media (max-width: 900px) {
+            .stage-meta,
+            .engine-credit {
+                display: none;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .splat-topbar {
+                padding: 8px 10px;
+                gap: 8px;
+            }
+            .stage-icon {
+                display: none;
+            }
+            .stage-title {
+                font-size: 0.86rem;
+            }
+            .bar-btn,
+            .rail-toggle {
+                padding: 6px 9px;
+                font-size: 0.74rem;
+            }
+            .splat-workspace {
+                flex-direction: column;
+            }
+            .thumb-rail {
+                width: 100%;
+                height: auto;
+                border-right: 0;
+                border-bottom: 1px solid var(--border-subtle);
+            }
+            .rail-header {
+                display: none;
+            }
+            .thumb-list {
+                flex-direction: row;
+                overflow-x: auto;
+                overflow-y: hidden;
+                padding: 8px 10px;
+                gap: 8px;
+            }
+            .thumb-card {
+                width: 94px;
+                height: 88px;
+                aspect-ratio: auto;
+            }
+            .thumb-caption {
+                font-size: 0.66rem;
+                padding: 16px 6px 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="splat-shell">
+        <header class="splat-topbar">
+            <div class="splat-left">
+                <a class="back-link" href="../#portfolio" title="Back to Harsh Borah Portfolio">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    Portfolio
+                </a>
+                <button type="button" class="rail-toggle" id="rail-toggle" aria-controls="thumb-rail" aria-expanded="true" title="Show or hide asset thumbnails">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+                    Assets
+                </button>
+                <span class="stage-icon" aria-hidden="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+                </span>
+                <div class="title-group">
+                    <h1 class="stage-title" id="stage-title">4D Gaussian Splat Stage</h1>
+                    <span class="stage-meta" id="stage-meta">Loading…</span>
+                </div>
+            </div>
+
+            <div class="splat-right">
+                <button type="button" class="bar-btn" id="copy-link-btn" title="Copy direct shareable link">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                    <span id="copy-link-label">Share Link</span>
+                </button>
+                <a class="bar-btn accent fullscreen-link" id="fullscreen-link" href="./" target="_blank" rel="noopener" title="Open standalone viewer in a new tab">
+                    Open Fullscreen ↗
+                </a>
+                <a class="engine-credit" href="viewer/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener" title="SuperSplat Viewer v1.44.0-cumuli.1 (MIT License) notices">
+                    SuperSplat
+                </a>
+            </div>
+        </header>
+
+        <div class="splat-workspace">
+            <aside class="thumb-rail" id="thumb-rail" aria-label="Splat asset library">
+                <div class="rail-header">
+                    <span>Captures</span>
+                    <span class="rail-count" id="rail-count">0</span>
+                </div>
+                <div class="thumb-list" id="thumb-list" role="listbox" aria-label="Select splat capture"></div>
+            </aside>
+
+            <main class="stage-frame-wrap">
+                <iframe
+                    id="stage-frame"
+                    class="stage-frame"
+                    title="Interactive 4D Gaussian Splat Viewer"
+                    allow="fullscreen; xr-spatial-tracking; autoplay"
+                    allowfullscreen
+                ></iframe>
+                <div class="stage-error" id="stage-error"></div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        (async function () {
+            const isEmbedded = window.self !== window.top;
+            if (isEmbedded) {
+                document.body.classList.add('is-embedded');
+            }
+
+            const titleEl = document.getElementById('stage-title');
+            const metaEl = document.getElementById('stage-meta');
+            const railEl = document.getElementById('thumb-rail');
+            const railToggle = document.getElementById('rail-toggle');
+            const railCount = document.getElementById('rail-count');
+            const thumbListEl = document.getElementById('thumb-list');
+            const frameEl = document.getElementById('stage-frame');
+            const errorEl = document.getElementById('stage-error');
+            const copyBtn = document.getElementById('copy-link-btn');
+            const copyLabel = document.getElementById('copy-link-label');
+            const fullscreenLink = document.getElementById('fullscreen-link');
+
+            const viewerBase = new URL('viewer/index.html', window.location.href);
+            const isSafeUrl = (raw, base = viewerBase) => {
+                if (!raw) return false;
+                try {
+                    const resolved = new URL(raw, base);
+                    return resolved.protocol === 'https:' || resolved.protocol === 'http:';
+                } catch {
+                    return false;
+                }
+            };
+
+            const showError = (msg) => {
+                errorEl.textContent = msg;
+                errorEl.classList.add('visible');
+                metaEl.textContent = 'Error';
+            };
+
+            const pageUrl = new URL(window.location.href);
+            const customContent = pageUrl.searchParams.get('content');
+            const passthroughFlags = ['webgl', 'webgpu', 'noanim', 'nofx', 'hpr', 'aa', 'stochastic', 'budget', 'sogstcpu', 'ministats', 'noui', 'skybox', 'poster'];
+
+            const getShareUrl = (modelId) => {
+                const share = new URL('./', window.location.href);
+                if (customContent) {
+                    share.searchParams.set('content', customContent);
+                    const customRot = pageUrl.searchParams.get('sogstrot');
+                    if (customRot) share.searchParams.set('sogstrot', customRot);
+                    const customTitle = pageUrl.searchParams.get('title');
+                    if (customTitle) share.searchParams.set('title', customTitle);
+                } else if (modelId) {
+                    share.searchParams.set('model', modelId);
+                }
+                return share.href;
+            };
+
+            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim }) => {
+                if (!isSafeUrl(content)) {
+                    showError('Invalid splat content URL.');
+                    return;
+                }
+                errorEl.classList.remove('visible');
+                titleEl.textContent = title || '4D Gaussian Splat Stage';
+                metaEl.textContent = meta || '';
+                document.title = `${titleEl.textContent} — Harsh Borah`;
+
+                const viewerUrl = new URL('viewer/index.html', window.location.href);
+                viewerUrl.searchParams.set('content', content);
+
+                const customSettings = pageUrl.searchParams.get('settings');
+                const activeSettings = customSettings && isSafeUrl(customSettings) ? customSettings : settings;
+                if (activeSettings) {
+                    viewerUrl.searchParams.set('settings', activeSettings);
+                }
+
+                const activeRot = pageUrl.searchParams.get('sogstrot') || sogstrot;
+                if (activeRot && activeRot !== '0,0,0') {
+                    viewerUrl.searchParams.set('sogstrot', activeRot);
+                }
+
+                if (noanim && !pageUrl.searchParams.has('noanim')) {
+                    viewerUrl.searchParams.set('noanim', '');
+                }
+
+                for (const key of passthroughFlags) {
+                    if (pageUrl.searchParams.has(key)) {
+                        const val = pageUrl.searchParams.get(key);
+                        if ((key === 'skybox' || key === 'poster') && !isSafeUrl(val)) continue;
+                        viewerUrl.searchParams.set(key, val);
+                    }
+                }
+
+                frameEl.src = viewerUrl.href;
+                fullscreenLink.href = getShareUrl(id);
+            };
+
+            let currentModelId = null;
+
+            railToggle.addEventListener('click', () => {
+                const isCollapsed = railEl.classList.toggle('collapsed');
+                railToggle.setAttribute('aria-expanded', String(!isCollapsed));
+            });
+
+            copyBtn.addEventListener('click', async () => {
+                const targetUrl = getShareUrl(currentModelId);
+                try {
+                    await navigator.clipboard.writeText(targetUrl);
+                    copyBtn.classList.add('copied');
+                    copyLabel.textContent = 'Copied!';
+                    setTimeout(() => {
+                        copyBtn.classList.remove('copied');
+                        copyLabel.textContent = 'Share Link';
+                    }, 1800);
+                } catch {
+                    window.prompt('Copy shareable splat link:', targetUrl);
+                }
+            });
+
+            if (customContent) {
+                const filename = customContent.split('/').pop().split('?')[0] || 'Custom Splat';
+                const resolvedContent = new URL(customContent, window.location.href).href;
+                mountViewer({
+                    id: null,
+                    title: pageUrl.searchParams.get('title') || filename,
+                    meta: 'External Gaussian Splat',
+                    content: resolvedContent,
+                    settings: null,
+                    sogstrot: pageUrl.searchParams.get('sogstrot') || '0,0,0'
+                });
+                return;
+            }
+
+            try {
+                const res = await fetch(`models/models.json?t=${Date.now()}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const catalog = await res.json();
+                const models = Array.isArray(catalog.models) ? catalog.models : [];
+                if (!models.length) {
+                    showError('No splat scenes configured in splat/models/models.json.');
+                    return;
+                }
+
+                const syncActiveCard = (activeId) => {
+                    thumbListEl.querySelectorAll('.thumb-card').forEach((card) => {
+                        const isActive = card.dataset.id === activeId;
+                        card.classList.toggle('active', isActive);
+                        card.setAttribute('aria-selected', String(isActive));
+                    });
+                };
+
+                const requestedId = pageUrl.searchParams.get('model') || catalog.default || models[0].id;
+                const initial = models.find((m) => m.id === requestedId) || models[0];
+                currentModelId = initial.id;
+
+                if (models.length > 0) {
+                    railEl.classList.add('has-items');
+                    railToggle.classList.add('visible');
+                    railCount.textContent = String(models.length);
+
+                    models.forEach((m) => {
+                        const card = document.createElement('button');
+                        card.type = 'button';
+                        card.className = 'thumb-card';
+                        card.dataset.id = m.id;
+                        card.setAttribute('role', 'option');
+                        card.title = `${m.title}${m.meta ? ' — ' + m.meta : ''}`;
+
+                        if (m.thumb && isSafeUrl(m.thumb, window.location.href)) {
+                            const img = document.createElement('img');
+                            img.src = m.thumb;
+                            img.alt = m.title;
+                            img.loading = 'eager';
+                            img.onerror = () => {
+                                img.remove();
+                                const fb = document.createElement('div');
+                                fb.className = 'thumb-fallback';
+                                fb.textContent = m.badge || '3D';
+                                card.prepend(fb);
+                            };
+                            card.appendChild(img);
+                        } else {
+                            const fb = document.createElement('div');
+                            fb.className = 'thumb-fallback';
+                            fb.textContent = m.badge || '3D';
+                            card.appendChild(fb);
+                        }
+
+                        if (m.badge) {
+                            const badge = document.createElement('span');
+                            badge.className = 'thumb-badge';
+                            badge.textContent = m.badge;
+                            card.appendChild(badge);
+                        }
+
+                        const caption = document.createElement('span');
+                        caption.className = 'thumb-caption';
+                        caption.textContent = m.title;
+                        card.appendChild(caption);
+
+                        card.addEventListener('click', () => {
+                            if (m.id === currentModelId) return;
+                            currentModelId = m.id;
+                            syncActiveCard(m.id);
+                            if (!isEmbedded) {
+                                const nextUrl = new URL(window.location.href);
+                                nextUrl.searchParams.set('model', m.id);
+                                history.replaceState(null, '', nextUrl.href);
+                            }
+                            mountViewer(m);
+                        });
+
+                        thumbListEl.appendChild(card);
+                    });
+
+                    syncActiveCard(initial.id);
+                }
+
+                mountViewer(initial);
+            } catch (err) {
+                showError(`Could not load splat catalog (${err.message}).`);
+            }
+        })();
+    </script>
+</body>
+</html>

@@ -232,21 +232,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Handle dynamic loading/unloading of heavy Anatomy 3D Viewer iframe to free up resources
-        const anatomyIframe = document.getElementById('anatomy-iframe');
-        if (anatomyIframe) {
-            if (targetId === 'anatomy') {
-                const dataSrc = anatomyIframe.getAttribute('data-src');
-                if (dataSrc && (anatomyIframe.src === 'about:blank' || !anatomyIframe.src || anatomyIframe.src.endsWith('about:blank'))) {
-                    anatomyIframe.src = dataSrc;
+        // Handle dynamic loading/unloading of heavy 3D viewer iframes to free up resources
+        [
+            { id: 'anatomy-iframe', section: 'anatomy' },
+            { id: 'splat-iframe', section: 'splat' }
+        ].forEach(({ id, section }) => {
+            const viewerIframe = document.getElementById(id);
+            if (!viewerIframe) return;
+            if (targetId === section) {
+                const dataSrc = viewerIframe.getAttribute('data-src');
+                if (dataSrc && (viewerIframe.src === 'about:blank' || !viewerIframe.src || viewerIframe.src.endsWith('about:blank'))) {
+                    viewerIframe.src = dataSrc;
                 }
-            } else {
+            } else if (viewerIframe.src && !viewerIframe.src.endsWith('about:blank')) {
                 // Navigating away: set src to about:blank to release WebGL, GPU and RAM resources
-                if (anatomyIframe.src && !anatomyIframe.src.endsWith('about:blank')) {
-                    anatomyIframe.src = 'about:blank';
-                }
+                viewerIframe.src = 'about:blank';
             }
-        }
+        });
 
         // Record page view statistics
         recordPageView(targetId);
@@ -901,6 +903,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // URL Routing Helpers for Deep Linking
+    const directSectionHashes = new Set(['home', 'portfolio', 'tools', 'anatomy', 'splat', 'showreel', 'resume', 'contact']);
+
     function handleInitialHash() {
         const hash = window.location.hash;
         const match = hash.match(/^#\/?project\/([a-zA-Z0-9_-]+)$/);
@@ -908,6 +912,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const projectId = match[1];
             navigateToSection('portfolio');
             openProjectDetails(projectId, false);
+            return;
+        }
+        const sectionId = hash.replace(/^#\/?/, '');
+        if (directSectionHashes.has(sectionId)) {
+            navigateToSection(sectionId);
         }
     }
 
@@ -920,6 +929,10 @@ document.addEventListener('DOMContentLoaded', () => {
             openProjectDetails(projectId, false);
         } else {
             closeLightbox(false);
+            const sectionId = hash.replace(/^#\/?/, '');
+            if (directSectionHashes.has(sectionId)) {
+                navigateToSection(sectionId);
+            }
         }
     });
 
