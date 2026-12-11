@@ -12,36 +12,6 @@
       "sogstrot": "0,0,0"
     },
     {
-      "id": "armored_orc",
-      "title": "Armored Orc",
-      "badge": "3D",
-      "meta": "Static 3D Gaussian Splat · 267k splats · Orbit Turntable",
-      "thumb": "thumbs/armored_orc_4d.webp",
-      "content": "../models/armored_orc_static.compressed.ply",
-      "settings": "../models/armored_orc_static.settings.json",
-      "sogstrot": "0,0,0"
-    },
-    {
-      "id": "woman_1956_4d",
-      "title": "1956 Woman Walker",
-      "badge": "4D",
-      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
-      "thumb": "thumbs/woman_1956_4d.webp",
-      "content": "../models/woman_1956_4d.sogst",
-      "settings": "../models/woman_1956_4d.settings.json",
-      "sogstrot": "0,0,0"
-    },
-    {
-      "id": "man_1954_4d",
-      "title": "1954 Man Walker",
-      "badge": "4D",
-      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
-      "thumb": "thumbs/man_1954_4d.webp",
-      "content": "../models/man_1954_4d.sogst",
-      "settings": "../models/man_1954_4d.settings.json",
-      "sogstrot": "0,0,0"
-    },
-    {
       "id": "orc_bust",
       "title": "Armored Orc Bust",
       "badge": "3D",
@@ -70,6 +40,26 @@
       "thumb": "thumbs/orc_walk_4d.webp",
       "content": "../models/orc_walk_4d.sogst",
       "settings": "../models/orc_walk_4d.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "woman_1956_4d",
+      "title": "1956 Woman Walker",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/woman_1956_4d.webp",
+      "content": "../models/woman_1956_4d.sogst",
+      "settings": "../models/woman_1956_4d.settings.json",
+      "sogstrot": "0,0,0"
+    },
+    {
+      "id": "man_1954_4d",
+      "title": "1954 Man Walker",
+      "badge": "4D",
+      "meta": "4D Gaussian Splat · 121 frames @ 24 fps · SH3",
+      "thumb": "thumbs/man_1954_4d.webp",
+      "content": "../models/man_1954_4d.sogst",
+      "settings": "../models/man_1954_4d.settings.json",
       "sogstrot": "0,0,0"
     }
   ]
