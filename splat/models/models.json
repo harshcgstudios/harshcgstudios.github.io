@@ -50,7 +50,8 @@
       "thumb": "thumbs/woman_1956_4d.webp",
       "content": "../models/woman_1956_4d.sogst",
       "settings": "../models/woman_1956_4d.settings.json",
-      "sogstrot": "0,0,0"
+      "sogstrot": "0,0,0",
+      "speed": 2
     },
     {
       "id": "man_1954_4d",
@@ -60,7 +61,8 @@
       "thumb": "thumbs/man_1954_4d.webp",
       "content": "../models/man_1954_4d.sogst",
       "settings": "../models/man_1954_4d.settings.json",
-      "sogstrot": "0,0,0"
+      "sogstrot": "0,0,0",
+      "speed": 2
     }
   ]
 }

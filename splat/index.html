@@ -590,11 +590,80 @@
                 return share.href;
             };
 
-            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim }) => {
+            let mountToken = 0;
+            let cleanupSpeedObserver = null;
+
+            const applyIframePlaybackSpeed = (token, speed) => {
+                if (cleanupSpeedObserver) {
+                    cleanupSpeedObserver();
+                    cleanupSpeedObserver = null;
+                }
+                if (!Number.isFinite(speed) || speed <= 0 || speed === 1) return;
+
+                const onLoad = () => {
+                    if (token !== mountToken) return;
+                    let doc;
+                    try {
+                        doc = frameEl.contentDocument;
+                    } catch {
+                        return;
+                    }
+                    if (!doc || !doc.body) return;
+
+                    const expectedLabel = `${parseFloat(speed.toFixed(2))}×`;
+                    const tryApply = () => {
+                        if (token !== mountToken) return true;
+                        const speedBtn = doc.querySelector('.sse-playbackSpeed');
+                        if (speedBtn && speedBtn.textContent.trim() === expectedLabel) {
+                            return true;
+                        }
+                        const presets = Array.from(doc.querySelectorAll('.sse-speedPreset'));
+                        const match = presets.find((el) => parseFloat(el.dataset.speed) === speed);
+                        if (match) {
+                            match.click();
+                        } else {
+                            const input = doc.querySelector('.sse-playbackSpeedCustom');
+                            if (input) {
+                                input.value = String(speed);
+                                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                                input.dispatchEvent(new Event('change', { bubbles: true }));
+                            }
+                        }
+                        return Boolean(speedBtn && speedBtn.textContent.trim() === expectedLabel);
+                    };
+
+                    if (tryApply()) return;
+                    const stopWatching = () => {
+                        observer.disconnect();
+                        clearInterval(poller);
+                        clearTimeout(timer);
+                    };
+                    const observer = new MutationObserver(() => {
+                        if (tryApply()) stopWatching();
+                    });
+                    observer.observe(doc.body, { childList: true, subtree: true });
+                    // Also re-check briefly in case the click listener binds right after DOM insertion
+                    const poller = setInterval(() => {
+                        if (tryApply()) stopWatching();
+                    }, 80);
+                    const timer = setTimeout(stopWatching, 15000);
+                    const prevCleanup = cleanupSpeedObserver;
+                    cleanupSpeedObserver = () => {
+                        if (prevCleanup) prevCleanup();
+                        stopWatching();
+                    };
+                };
+
+                frameEl.addEventListener('load', onLoad, { once: true });
+                cleanupSpeedObserver = () => frameEl.removeEventListener('load', onLoad);
+            };
+
+            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed }) => {
                 if (!isSafeUrl(content)) {
                     showError('Invalid splat content URL.');
                     return;
                 }
+                const token = ++mountToken;
                 errorEl.classList.remove('visible');
                 titleEl.textContent = title || '4D Gaussian Splat Stage';
                 metaEl.textContent = meta || '';
@@ -625,6 +694,10 @@
                         viewerUrl.searchParams.set(key, val);
                     }
                 }
+
+                const rawSpeed = pageUrl.searchParams.get('speed');
+                const targetSpeed = rawSpeed !== null ? Number(rawSpeed) : Number(speed ?? 1);
+                applyIframePlaybackSpeed(token, targetSpeed);
 
                 frameEl.src = viewerUrl.href;
                 fullscreenLink.href = getShareUrl(id);
@@ -737,9 +810,7 @@
                             if (m.id === currentModelId) return;
                             currentModelId = m.id;
                             syncActiveCard(m.id);
-                            if (isEmbedded) {
-                                window.parent.postMessage({ type: 'splat:modelChange', model: m.id }, window.location.origin);
-                            } else {
+                            if (!isEmbedded) {
                                 const nextUrl = new URL(window.location.href);
                                 nextUrl.searchParams.set('model', m.id);
                                 history.replaceState(null, '', nextUrl.href);
