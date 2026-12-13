@@ -20,7 +20,8 @@
       "content": "../models/orc_bust_static.compressed.ply",
       "settings": "../models/orc_bust_static.settings.json",
       "sogstrot": "0,0,0",
-      "noanim": true
+      "noanim": true,
+      "yup": true
     },
     {
       "id": "orc_fullbody_multi_static",
@@ -31,7 +32,8 @@
       "content": "../models/orc_fullbody_multi_static.compressed.ply",
       "settings": "../models/orc_fullbody_multi_static.settings.json",
       "sogstrot": "0,0,0",
-      "noanim": true
+      "noanim": true,
+      "yup": true
     },
     {
       "id": "orc_roar_4d",

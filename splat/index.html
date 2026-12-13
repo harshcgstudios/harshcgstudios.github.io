@@ -658,7 +658,7 @@
                 cleanupSpeedObserver = () => frameEl.removeEventListener('load', onLoad);
             };
 
-            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed }) => {
+            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed, yup }) => {
                 if (!isSafeUrl(content)) {
                     showError('Invalid splat content URL.');
                     return;
@@ -668,6 +668,16 @@
                 titleEl.textContent = title || '4D Gaussian Splat Stage';
                 metaEl.textContent = meta || '';
                 document.title = `${titleEl.textContent} — Harsh Borah`;
+
+                if (noanim) {
+                    const sparkUrl = new URL('spark.html', window.location.href);
+                    const resolvedContent = new URL(content, new URL('viewer/index.html', window.location.href)).href;
+                    sparkUrl.searchParams.set('content', resolvedContent);
+                    if (yup) sparkUrl.searchParams.set('yup', '1');
+                    frameEl.src = sparkUrl.href;
+                    fullscreenLink.href = getShareUrl(id);
+                    return;
+                }
 
                 const viewerUrl = new URL('viewer/index.html', window.location.href);
                 viewerUrl.searchParams.set('content', content);
