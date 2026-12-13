@@ -20,8 +20,7 @@
       "content": "../models/orc_bust_static.compressed.ply",
       "settings": "../models/orc_bust_static.settings.json",
       "sogstrot": "0,0,0",
-      "noanim": true,
-      "yup": true
+      "noanim": true
     },
     {
       "id": "orc_fullbody_multi_static",
