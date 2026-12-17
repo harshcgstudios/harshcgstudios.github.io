@@ -669,17 +669,22 @@
                 metaEl.textContent = meta || '';
                 document.title = `${titleEl.textContent} — Harsh Borah`;
 
+                if (world && worldMeta && isSafeUrl(worldMeta)) {
+                    const worldUrl = new URL('world.html', window.location.href);
+                    worldUrl.searchParams.set('v', '3.0');
+                    const resolvedWorldMeta = new URL(worldMeta, new URL('viewer/index.html', window.location.href)).href;
+                    worldUrl.searchParams.set('world', resolvedWorldMeta);
+                    frameEl.src = worldUrl.href;
+                    fullscreenLink.href = getShareUrl(id);
+                    return;
+                }
+
                 if (noanim) {
                     const sparkUrl = new URL('spark.html', window.location.href);
                     sparkUrl.searchParams.set('v', '2.5');
                     const resolvedContent = new URL(content, new URL('viewer/index.html', window.location.href)).href;
                     sparkUrl.searchParams.set('content', resolvedContent);
                     if (yup) sparkUrl.searchParams.set('yup', '1');
-                    if (world) sparkUrl.searchParams.set('world', '1');
-                    if (worldMeta && isSafeUrl(worldMeta)) {
-                        const resolvedWorldMeta = new URL(worldMeta, new URL('viewer/index.html', window.location.href)).href;
-                        sparkUrl.searchParams.set('worldMeta', resolvedWorldMeta);
-                    }
                     frameEl.src = sparkUrl.href;
                     fullscreenLink.href = getShareUrl(id);
                     return;

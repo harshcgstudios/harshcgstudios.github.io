@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Cyber-Dock 360° · Full 6M Gaussian Splat World</title>
+  <style>
+    :root {
+      --bg: #0b0b0b; --panel: rgba(15, 16, 20, 0.84); --line: rgba(255, 255, 255, 0.14);
+      --text: #e6e6e6; --muted: #9aa4b2; --accent: #FFAA00; --cyan: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overscroll-behavior: none;
+      -webkit-user-select: none; user-select: none;
+    }
+    #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+
+    .overlay {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 10;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      pointer-events: none;
+    }
+    .wtitle {
+      background: var(--panel); border: 1px solid var(--line); border-left: 2px solid var(--accent);
+      padding: 7px 11px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      max-width: 62vw; pointer-events: auto;
+    }
+    .wtitle b { display: block; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wtitle span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .stream-bar { height: 2px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; }
+    .stream-bar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.35s ease; }
+
+    .tools { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .tools button {
+      background: var(--panel); border: 1px solid var(--line); color: var(--text);
+      padding: 6px 10px; font: 500 11px inherit; cursor: pointer;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .tools button:hover { border-color: var(--accent); color: var(--accent); }
+
+    .loading {
+      position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px;
+      background: rgba(8, 9, 12, 0.86); font-size: 12px; color: var(--accent);
+      padding: 24px; text-align: center;
+    }
+    .loading.hidden { display: none; }
+    .loading small { color: var(--muted); font-size: 10px; }
+
+    .keys {
+      position: fixed; left: 12px; bottom: 12px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--line);
+      padding: 5px 9px; font-size: 10px; color: var(--muted);
+      pointer-events: none; backdrop-filter: blur(8px);
+    }
+    .keys kbd {
+      display: inline-block; padding: 1px 4px; margin: 0 1px;
+      border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06);
+      color: var(--text); font: inherit;
+    }
+
+    /* Mobile virtual joystick (only visible on coarse touch screens) */
+    .touch-pad {
+      position: fixed; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 12;
+      display: none; align-items: center; gap: 8px; pointer-events: auto;
+    }
+    .joy {
+      position: relative; width: 84px; height: 84px; border-radius: 50%;
+      background: rgba(12, 14, 20, 0.62); border: 1.5px solid rgba(255, 170, 0, 0.45);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); touch-action: none;
+    }
+    .joy::after {
+      content: "MOVE"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 9px; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.4); pointer-events: none;
+    }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px;
+      border-radius: 50%; background: rgba(255, 170, 0, 0.55); border: 1.5px solid #ffd580;
+      pointer-events: none; will-change: transform;
+    }
+    .elev-col { display: flex; flex-direction: column; gap: 6px; }
+    .elev-btn {
+      width: 34px; height: 34px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--panel); color: var(--text); font-size: 13px; cursor: pointer;
+      touch-action: none; display: flex; align-items: center; justify-content: center;
+    }
+    .elev-btn:active { border-color: var(--accent); color: var(--accent); }
+
+    @media (pointer: coarse), (max-width: 760px) {
+      .keys { display: none; }
+      .touch-pad { display: flex; }
+      .wtitle b { font-size: 11px; }
+      .wtitle span { font-size: 9px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/",
+        "@sparkjsdev/spark": "./vendor/spark/spark.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="view" tabindex="0"></canvas>
+
+  <div class="overlay">
+    <div class="wtitle">
+      <b id="wName">Cyber-Dock 360°</b>
+      <span id="wSub">Initializing Spark…</span>
+      <div class="stream-bar" id="streamBar"><i id="streamFill"></i></div>
+    </div>
+    <div class="tools">
+      <button id="bReset" type="button">Reset view</button>
+      <button id="bFull" type="button">Fullscreen</button>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div id="loadTxt">Loading full 6.0M SH3 splat world…</div>
+    <small id="loadSub">Chunk 1/6 streaming · progressive full detail</small>
+  </div>
+
+  <div class="keys">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>R</kbd>/<kbd>F</kbd> up/down · drag to look · right-drag pan · scroll dolly · <kbd>Shift</kbd> fast
+  </div>
+
+  <div class="touch-pad" id="touchPad">
+    <div id="joy" class="joy" aria-label="Move joystick"><div id="joyKnob" class="joy-knob"></div></div>
+    <div class="elev-col">
+      <button id="upBtn" class="elev-btn" type="button" aria-label="Move up">▲</button>
+      <button id="dnBtn" class="elev-btn" type="button" aria-label="Move down">▼</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
+
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const worldUrl = params.get("world") || "./models/cyber_dock_44cam.world.json";
+
+    // Exact SplatKit World Spark setup (identical SparkRenderer + SparkControls + rig)
+    const canvas = $("view");
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 2000);
+    scene.add(new SparkRenderer({ renderer }));
+
+    const controls = new SparkControls({ canvas });
+    const rig = new THREE.Object3D();
+    rig.add(camera);
+    scene.add(rig);
+    window.splatkit = { THREE, scene, rig, camera, controls, meshes: [] };
+
+    function resize() {
+      const r = canvas.getBoundingClientRect();
+      renderer.setSize(r.width, r.height, false);
+      camera.aspect = r.width / Math.max(1, r.height);
+      camera.updateProjectionMatrix();
+    }
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+
+    function resetView() {
+      rig.position.set(0, 0, 0);
+      rig.quaternion.identity();
+      camera.position.set(0, 0, 0);
+      camera.quaternion.identity();
+    }
+    $("bReset").onclick = resetView;
+    $("bFull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+
+    // Touch joystick feeds directly into SparkControls.fpsMovement.extraMove
+    const joyEl = $("joy"), knobEl = $("joyKnob");
+    let joyPtr = null, joyX = 0, joyY = 0, elevY = 0;
+    const syncExtra = () => controls.fpsMovement.extraMove.set(joyX, elevY, joyY);
+    const updateJoy = (cx, cy) => {
+      const rect = joyEl.getBoundingClientRect();
+      const maxR = rect.width * 0.38;
+      let dx = cx - (rect.left + rect.width * 0.5);
+      let dy = cy - (rect.top + rect.height * 0.5);
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyX = dx / maxR;
+      joyY = dy / maxR;
+      knobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      syncExtra();
+    };
+    joyEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); joyEl.setPointerCapture(e.pointerId); joyPtr = e.pointerId; updateJoy(e.clientX, e.clientY); });
+    joyEl.addEventListener("pointermove", (e) => { if (e.pointerId === joyPtr) { e.stopPropagation(); updateJoy(e.clientX, e.clientY); } });
+    const endJoy = (e) => { if (e.pointerId === joyPtr) { joyPtr = null; joyX = 0; joyY = 0; knobEl.style.transform = "translate3d(0,0,0)"; syncExtra(); } };
+    joyEl.addEventListener("pointerup", endJoy);
+    joyEl.addEventListener("pointercancel", endJoy);
+
+    const bindElev = (id, dir) => {
+      const el = $(id);
+      el.addEventListener("pointerdown", (e) => { e.stopPropagation(); el.setPointerCapture(e.pointerId); elevY = dir; syncExtra(); });
+      const stop = () => { if (elevY === dir) { elevY = 0; syncExtra(); } };
+      el.addEventListener("pointerup", stop);
+      el.addEventListener("pointercancel", stop);
+    };
+    bindElev("upBtn", 1);
+    bindElev("dnBtn", -1);
+
+    renderer.setAnimationLoop(() => {
+      controls.update(rig, camera);
+      renderer.render(scene, camera);
+    });
+
+    // Load world metadata and progressively stream ALL 6 full-SH3 SPZ v3 chunks (5.998M splats)
+    try {
+      const metaRes = await fetch(worldUrl + (worldUrl.includes("?") ? "&" : "?") + "t=" + Date.now());
+      if (!metaRes.ok) throw new Error(`HTTP ${metaRes.status} loading world metadata`);
+      const meta = await metaRes.json();
+
+      $("wName").textContent = meta.title || "Cyber-Dock 360°";
+      const s = meta.move_scale || 1;
+      controls.fpsMovement.moveSpeed = Math.max(0.05, s * 0.6);
+      resetView();
+
+      const m = new THREE.Matrix4().set(...meta.matrix.flat());
+      const baseDir = new URL("./", new URL(worldUrl, location.href)).href;
+      const chunks = Array.isArray(meta.chunks) && meta.chunks.length ? meta.chunks : [meta.splat];
+      const total = chunks.length;
+      let loadedSplats = 0;
+      let loadedChunks = 0;
+
+      for (let i = 0; i < total; i++) {
+        const url = new URL(chunks[i], baseDir).href;
+        $("loadSub").textContent = `Loading full SH3 chunk ${i + 1} / ${total}…`;
+        $("wSub").textContent = `Streaming full detail · ${loadedChunks}/${total} chunks (${(loadedSplats / 1e6).toFixed(2)}M splats)…`;
+        const mesh = new SplatMesh({ url });
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(m);
+        mesh.matrixWorldNeedsUpdate = true;
+        scene.add(mesh);
+        window.splatkit.meshes.push(mesh);
+
+        try {
+          await mesh.initialized;
+        } catch (err) {
+          scene.remove(mesh);
+          mesh.dispose?.();
+          if (loadedChunks === 0) throw err;
+          // Graceful stop on low-memory mobile devices while keeping all loaded detail live
+          $("wSub").textContent = `${(loadedSplats / 1e6).toFixed(2)}M SH3 splats · ${meta.cameras || 44} cams (device VRAM cap)`;
+          $("streamBar").style.display = "none";
+          break;
+        }
+
+        const n = mesh.numSplats ?? mesh.packedSplats?.numSplats ?? 0;
+        loadedSplats += n;
+        loadedChunks += 1;
+        $("streamFill").style.width = `${Math.round((loadedChunks / total) * 100)}%`;
+
+        if (loadedChunks === 1) {
+          $("loading").classList.add("hidden");
+          canvas.focus();
+        }
+        if (loadedChunks < total) {
+          $("wSub").textContent = `Streaming full detail · ${loadedChunks}/${total} (${(loadedSplats / 1e6).toFixed(2)}M / ${(meta.splats_total / 1e6).toFixed(1)}M SH3)…`;
+        } else {
+          $("wSub").textContent = `${(loadedSplats / 1e6).toFixed(2)}M Full SH3 splats · ${meta.cameras || 44} cams · ${meta.num_cameras || 10824} views`;
+          setTimeout(() => { $("streamBar").style.display = "none"; }, 600);
+        }
+      }
+    } catch (e) {
+      $("loadTxt").textContent = "Could not load 360° splat: " + (e?.message || e);
+      $("loadSub").textContent = "";
+    }
+  </script>
+</body>
+</html>

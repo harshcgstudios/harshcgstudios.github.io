@@ -5,10 +5,10 @@
       "id": "cyber_dock_360",
       "title": "Cyber-Dock 360°",
       "badge": "360°",
-      "meta": "360° Walkable 3DGS Environment \u00b7 44 Cameras \u00b7 720k Web Splats (6M Master)",
+      "meta": "360° Walkable 3DGS Environment \u00b7 44 Cameras \u00b7 6.0M Full SH3 Splats",
       "thumb": "thumbs/cyber_dock_360.webp",
-      "content": "../models/cyber_dock_44cam.spz?v=2",
-      "worldMeta": "../models/cyber_dock_44cam.world.json?v=2",
+      "content": "../models/cyber_dock_44cam.world.json?v=3",
+      "worldMeta": "../models/cyber_dock_44cam.world.json?v=3",
       "sogstrot": "0,0,0",
       "noanim": true,
       "world": true
