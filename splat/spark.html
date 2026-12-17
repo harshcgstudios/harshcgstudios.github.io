@@ -2,17 +2,76 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Spark 2.4 · 3D Gaussian Splat Viewer</title>
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; color: #e7e5e4; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    #c { width: 100%; height: 100%; display: block; }
-    .hud { position: fixed; top: 12px; left: 12px; z-index: 10; display: flex; gap: 8px; align-items: center; pointer-events: none; }
-    .pill { background: rgba(12, 13, 16, 0.8); border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; padding: 4px 10px; border-radius: 6px; font-size: 11px; backdrop-filter: blur(6px); }
-    .btn { position: fixed; top: 12px; right: 12px; z-index: 10; background: rgba(12, 13, 16, 0.82); border: 1px solid #44403c; color: #e7e5e4; padding: 5px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; font-family: inherit; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #000; color: #e7e5e4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overscroll-behavior: none;
+      -webkit-user-select: none; user-select: none;
+    }
+    #c { width: 100%; height: 100%; display: block; touch-action: none; }
+    .hud { position: fixed; top: 12px; left: 12px; z-index: 10; display: flex; gap: 8px; align-items: center; pointer-events: none; flex-wrap: wrap; max-width: calc(100% - 110px); }
+    .pill { background: rgba(12, 13, 16, 0.8); border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; padding: 4px 10px; border-radius: 6px; font-size: 11px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .btn { position: fixed; top: 12px; right: 12px; z-index: 10; background: rgba(12, 13, 16, 0.82); border: 1px solid #44403c; color: #e7e5e4; padding: 5px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; font-family: inherit; backdrop-filter: blur(6px); }
     .btn:hover { background: #1c1917; border-color: #78716c; }
-    #status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); font-size: 12px; color: #a5f3fc; z-index: 20; }
+    #status { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; background: rgba(0,0,0,0.82); font-size: 12px; color: #a5f3fc; z-index: 20; padding: 20px; text-align: center; }
     #status.hidden { display: none; }
+    .sub-hint { font-size: 10px; color: #94a3b8; }
+
+    /* 360 Walkable World controls (mobile + desktop) */
+    .world-ui { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 12; display: none; align-items: flex-end; justify-content: space-between; padding: 0 14px; pointer-events: none; gap: 10px; }
+    .world-ui.active { display: flex; }
+    .pad-cluster { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+    .joy {
+      position: relative; width: 88px; height: 88px; border-radius: 50%;
+      background: rgba(12, 16, 24, 0.58); border: 1.5px solid rgba(56, 189, 248, 0.38);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      touch-action: none; flex-shrink: 0;
+    }
+    .joy::after {
+      content: "MOVE"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 9px; letter-spacing: 0.12em; color: rgba(186, 230, 253, 0.45); pointer-events: none;
+    }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+      border-radius: 50%; background: rgba(56, 189, 248, 0.52); border: 1.5px solid #bae6fd;
+      pointer-events: none; will-change: transform;
+    }
+    .elev-col { display: flex; flex-direction: column; gap: 6px; }
+    .elev-btn {
+      width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(12, 16, 24, 0.72); color: #e2e8f0; font-size: 14px; font-weight: 600;
+      cursor: pointer; touch-action: none; display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(6px);
+    }
+    .elev-btn:active { background: rgba(56, 189, 248, 0.35); border-color: #38bdf8; }
+    .presets {
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto;
+      max-width: 62%;
+    }
+    .preset-btn {
+      background: rgba(12, 16, 24, 0.76); border: 1px solid rgba(255,255,255,0.18); color: #e2e8f0;
+      padding: 6px 10px; border-radius: 7px; font-size: 11px; font-family: inherit; cursor: pointer;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); white-space: nowrap;
+    }
+    .preset-btn:hover, .preset-btn.on { border-color: rgba(56, 189, 248, 0.75); color: #bae6fd; background: rgba(8, 47, 73, 0.78); }
+    .desk-hint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 11;
+      background: rgba(12, 13, 16, 0.7); border: 1px solid rgba(255,255,255,0.12);
+      color: #94a3b8; padding: 4px 10px; border-radius: 6px; font-size: 10px; pointer-events: none;
+      display: none; white-space: nowrap;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .desk-hint.active { display: block; }
+    }
+    @media (max-width: 640px) {
+      .joy { width: 78px; height: 78px; }
+      .preset-btn { padding: 5px 8px; font-size: 10px; }
+      .pill { font-size: 10px; padding: 3px 8px; }
+    }
   </style>
   <script type="importmap">
     {
@@ -26,12 +85,27 @@
 </head>
 <body>
   <div class="hud">
-    <span class="pill">SPARK 2.4 · STATIC 3DGS</span>
+    <span id="modePill" class="pill">SPARK 2.4 · STATIC 3DGS</span>
     <span id="count" class="pill" style="display:none"></span>
   </div>
   <button id="resetBtn" class="btn" type="button">Reset Cam</button>
-  <div id="status">Loading splat in Spark 2.4...</div>
+  <div id="status">
+    <div id="statusText">Loading splat in Spark 2.4...</div>
+    <div id="statusSub" class="sub-hint"></div>
+  </div>
   <canvas id="c"></canvas>
+
+  <div id="worldUi" class="world-ui">
+    <div class="pad-cluster">
+      <div id="joy" class="joy" aria-label="Move joystick"><div id="joyKnob" class="joy-knob"></div></div>
+      <div class="elev-col">
+        <button id="upBtn" class="elev-btn" type="button" title="Move Up (R)">▲</button>
+        <button id="dnBtn" class="elev-btn" type="button" title="Move Down (F)">▼</button>
+      </div>
+    </div>
+    <div id="presets" class="presets"></div>
+  </div>
+  <div id="deskHint" class="desk-hint">Drag: look 360° · WASD: move · R/F: up/down · Scroll: glide · Shift: fast</div>
 
   <script type="module">
     import * as THREE from 'three';
@@ -41,86 +115,337 @@
     const params = new URLSearchParams(location.search);
     const content = params.get('content');
     const isYup = params.get('yup') === '1' || params.get('yup') === 'true';
+    const isWorld = params.get('world') === '1' || params.get('world') === 'true';
+    const worldMetaUrl = params.get('worldMeta');
 
     const statusEl = document.getElementById('status');
+    const statusText = document.getElementById('statusText');
+    const statusSub = document.getElementById('statusSub');
     const countEl = document.getElementById('count');
+    const modePill = document.getElementById('modePill');
     const canvas = document.getElementById('c');
 
     if (!content) {
-      statusEl.textContent = 'Missing ?content= splat URL';
+      statusText.textContent = 'Missing ?content= splat URL';
       throw new Error('Missing content param');
     }
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isWorld, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isWorld && isMobile ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.setClearColor(0x000000, 1);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 200);
-    camera.position.set(0, 0.85, 3.2);
-
-    const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-
+    const camera = new THREE.PerspectiveCamera(isWorld ? 70 : 42, window.innerWidth / window.innerHeight, 0.05, isWorld ? 2000 : 200);
     const spark = new SparkRenderer({ renderer });
     scene.add(spark);
 
-    let defaultPos = new THREE.Vector3(0, 0.85, 3.2);
-    let defaultTarget = new THREE.Vector3(0, 0.75, 0);
+    if (isWorld) {
+      modePill.textContent = 'SPARK 2.4 · 360° WORLD';
+      statusText.textContent = 'Loading 360° Gaussian Splat World...';
+      statusSub.textContent = 'Drag to look 360° · Move pad or pinch to fly around';
 
-    const mesh = new SplatMesh({
-      url: content,
-      onLoad: () => {
-        statusEl.classList.add('hidden');
+      let worldMeta = null;
+      if (worldMetaUrl) {
         try {
+          const r = await fetch(worldMetaUrl);
+          if (r.ok) worldMeta = await r.json();
+        } catch {}
+      }
+
+      const moveScale = Math.max(0.5, Number(worldMeta?.move_scale || 10.0));
+      const baseSpeed = moveScale * 0.42;
+
+      const mesh = new SplatMesh({
+        url: content,
+        onLoad: () => {
+          statusEl.classList.add('hidden');
           const n = mesh.numSplats ?? mesh.packedSplats?.numSplats;
           if (typeof n === 'number' && n > 0) {
-            countEl.textContent = `${Math.round(n / 1000)}k splats`;
+            const label = n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M splats` : `${Math.round(n / 1000)}k splats`;
+            const cams = worldMeta?.cameras ? ` · ${worldMeta.cameras} cams` : '';
+            countEl.textContent = label + cams;
             countEl.style.display = 'inline-block';
           }
-          const box = mesh.getBoundingBox?.();
-          if (box && !box.isEmpty()) {
-            const center = new THREE.Vector3();
-            const size = new THREE.Vector3();
-            box.getCenter(center);
-            box.getSize(size);
-            const maxDim = Math.max(size.x, size.y, size.z, 0.4);
-            const dist = maxDim * 1.85;
-            defaultTarget.copy(center);
-            defaultPos.set(center.x, center.y + size.y * 0.04, center.z + dist);
-            camera.position.copy(defaultPos);
-            controls.target.copy(defaultTarget);
-            controls.update();
+        },
+        onError: (err) => {
+          statusText.textContent = 'Failed to load 360° world: ' + (err?.message || err);
+        },
+      });
+
+      if (worldMeta?.matrix) {
+        const m = new THREE.Matrix4().set(...worldMeta.matrix.flat());
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(m);
+        mesh.matrixWorldNeedsUpdate = true;
+      } else {
+        mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
+      }
+      scene.add(mesh);
+
+      // First-person rig: smooth yaw/pitch + movement + one-tap mobile presets
+      const pos = new THREE.Vector3(0, 0, 0);
+      let yaw = 0, pitch = 0;
+      let goalPos = null, goalYaw = null, goalPitch = null;
+      const clampPitch = (p) => Math.max(-1.35, Math.min(1.35, p));
+      const shortestAngle = (from, to) => {
+        let d = (to - from + Math.PI) % (Math.PI * 2) - Math.PI;
+        return d < -Math.PI ? d + Math.PI * 2 : d;
+      };
+
+      const s = moveScale * 0.14;
+      const PRESETS = [
+        { id: 'hero', label: 'Hero Dock', p: [0, 0, 0], yaw: 0, pitch: -0.05 },
+        { id: 'close', label: 'Dock Close-Up', p: [0, -0.08 * s, -1.65 * s], yaw: 0, pitch: -0.14 },
+        { id: 'left', label: 'Left Flank', p: [-2.1 * s, 0.35 * s, -2.3 * s], yaw: -0.68, pitch: -0.16 },
+        { id: 'right', label: 'Right Flank', p: [2.1 * s, 0.35 * s, -2.3 * s], yaw: 0.68, pitch: -0.16 },
+        { id: 'high', label: 'High Overview', p: [0, 2.2 * s, 0.9 * s], yaw: 0, pitch: -0.44 },
+      ];
+
+      const presetsEl = document.getElementById('presets');
+      const setActivePreset = (id) => {
+        presetsEl.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
+      };
+      const jumpTo = (pr) => {
+        goalPos = new THREE.Vector3(...pr.p);
+        goalYaw = pr.yaw;
+        goalPitch = pr.pitch;
+        setActivePreset(pr.id);
+      };
+      PRESETS.forEach((pr) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset-btn' + (pr.id === 'hero' ? ' on' : '');
+        b.dataset.id = pr.id;
+        b.textContent = pr.label;
+        b.addEventListener('click', () => jumpTo(pr));
+        presetsEl.appendChild(b);
+      });
+
+      document.getElementById('worldUi').classList.add('active');
+      document.getElementById('deskHint').classList.add('active');
+      document.getElementById('resetBtn').addEventListener('click', () => jumpTo(PRESETS[0]));
+
+      // Pointer look-around + pinch-to-dolly on canvas
+      const activePointers = new Map();
+      let lastPinchDist = null;
+      const cancelGoal = () => { goalPos = null; goalYaw = null; goalPitch = null; setActivePreset(''); };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        cancelGoal();
+        if (activePointers.size === 2) {
+          const pts = [...activePointers.values()];
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          const sens = e.pointerType === 'touch' ? 0.0052 : 0.0038;
+          yaw -= dx * sens;
+          pitch = clampPitch(pitch - dy * sens);
+        } else if (activePointers.size === 2) {
+          const pts = [...activePointers.values()];
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist !== null) {
+            const delta = (dist - lastPinchDist) * 0.014 * s;
+            const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+            pos.addScaledVector(fwd, delta);
           }
-        } catch {}
-      },
-      onError: (err) => {
-        statusEl.textContent = 'Failed to load splat: ' + (err?.message || err);
-      },
-    });
-    mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
-    scene.add(mesh);
+          lastPinchDist = dist;
+        }
+      });
+      const releasePtr = (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+      };
+      canvas.addEventListener('pointerup', releasePtr);
+      canvas.addEventListener('pointercancel', releasePtr);
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cancelGoal();
+        const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+        pos.addScaledVector(fwd, -Math.sign(e.deltaY) * 0.25 * s);
+      }, { passive: false });
 
-    document.getElementById('resetBtn').addEventListener('click', () => {
-      camera.position.copy(defaultPos);
-      controls.target.copy(defaultTarget);
-      controls.update();
-    });
+      // Virtual thumbstick (mobile & desktop)
+      const joyEl = document.getElementById('joy');
+      const knobEl = document.getElementById('joyKnob');
+      let joyPtr = null, joyX = 0, joyY = 0;
+      const updateJoy = (clientX, clientY) => {
+        const rect = joyEl.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxR = rect.width * 0.38;
+        let dx = clientX - cx, dy = clientY - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+        joyX = dx / maxR;
+        joyY = dy / maxR;
+        knobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      };
+      joyEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        joyEl.setPointerCapture(e.pointerId);
+        joyPtr = e.pointerId;
+        cancelGoal();
+        updateJoy(e.clientX, e.clientY);
+      });
+      joyEl.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== joyPtr) return;
+        e.stopPropagation();
+        updateJoy(e.clientX, e.clientY);
+      });
+      const endJoy = (e) => {
+        if (e.pointerId !== joyPtr) return;
+        joyPtr = null; joyX = 0; joyY = 0;
+        knobEl.style.transform = 'translate3d(0, 0, 0)';
+      };
+      joyEl.addEventListener('pointerup', endJoy);
+      joyEl.addEventListener('pointercancel', endJoy);
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
-    });
+      // Up / Down buttons
+      let elevDir = 0;
+      const bindElev = (id, dir) => {
+        const el = document.getElementById(id);
+        el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.setPointerCapture(e.pointerId); cancelGoal(); elevDir = dir; });
+        const stop = () => { if (elevDir === dir) elevDir = 0; };
+        el.addEventListener('pointerup', stop);
+        el.addEventListener('pointercancel', stop);
+      };
+      bindElev('upBtn', 1);
+      bindElev('dnBtn', -1);
 
-    const animate = () => {
+      // Desktop keyboard WASD + R/F + Shift
+      const keys = new Set();
+      window.addEventListener('keydown', (e) => { keys.add(e.code); if (['KeyW','KeyA','KeyS','KeyD','KeyR','KeyF','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelGoal(); });
+      window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+
+      // Expose quick debug hook for verification
+      window.__sparkWorld = { camera, mesh, pos, jumpTo, presets: PRESETS };
+
+      let prevT = performance.now();
+      const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+      const fwdV = new THREE.Vector3();
+      const rightV = new THREE.Vector3();
+      const upV = new THREE.Vector3(0, 1, 0);
+
+      const animate = (now) => {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, Math.max(0.001, (now - prevT) / 1000));
+        prevT = now;
+
+        if (goalPos) {
+          const k = 1 - Math.exp(-6.5 * dt);
+          pos.lerp(goalPos, k);
+          yaw += shortestAngle(yaw, goalYaw) * k;
+          pitch += (goalPitch - pitch) * k;
+          if (pos.distanceTo(goalPos) < 0.008 && Math.abs(shortestAngle(yaw, goalYaw)) < 0.005 && Math.abs(goalPitch - pitch) < 0.005) {
+            pos.copy(goalPos); yaw = goalYaw; pitch = goalPitch;
+            goalPos = null;
+          }
+        } else {
+          let mx = joyX, mz = -joyY, my = elevDir;
+          if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
+          if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
+          if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+          if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
+          if (keys.has('KeyR') || keys.has('KeyE') || keys.has('Space')) my += 1;
+          if (keys.has('KeyF') || keys.has('KeyQ')) my -= 1;
+
+          const spd = baseSpeed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 2.4 : 1.0) * dt;
+          if (mx || mz || my) {
+            euler.set(pitch, yaw, 0, 'YXZ');
+            fwdV.set(0, 0, -1).applyEuler(euler);
+            rightV.set(1, 0, 0).applyEuler(euler);
+            pos.addScaledVector(fwdV, mz * spd);
+            pos.addScaledVector(rightV, mx * spd);
+            pos.addScaledVector(upV, my * spd * 0.75);
+          }
+        }
+
+        camera.position.copy(pos);
+        camera.quaternion.setFromEuler(euler.set(pitch, yaw, 0, 'YXZ'));
+        renderer.render(scene, camera);
+      };
       requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
+
+    } else {
+      // Existing static 3D object OrbitControls viewer (Orc Bust / Orc Full-Body untouched)
+      camera.position.set(0, 0.85, 3.2);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+
+      let defaultPos = new THREE.Vector3(0, 0.85, 3.2);
+      let defaultTarget = new THREE.Vector3(0, 0.75, 0);
+
+      const mesh = new SplatMesh({
+        url: content,
+        onLoad: () => {
+          statusEl.classList.add('hidden');
+          try {
+            const n = mesh.numSplats ?? mesh.packedSplats?.numSplats;
+            if (typeof n === 'number' && n > 0) {
+              countEl.textContent = `${Math.round(n / 1000)}k splats`;
+              countEl.style.display = 'inline-block';
+            }
+            const box = mesh.getBoundingBox?.();
+            if (box && !box.isEmpty()) {
+              const center = new THREE.Vector3();
+              const size = new THREE.Vector3();
+              box.getCenter(center);
+              box.getSize(size);
+              const maxDim = Math.max(size.x, size.y, size.z, 0.4);
+              const dist = maxDim * 1.85;
+              defaultTarget.copy(center);
+              defaultPos.set(center.x, center.y + size.y * 0.04, center.z + dist);
+              camera.position.copy(defaultPos);
+              controls.target.copy(defaultTarget);
+              controls.update();
+            }
+          } catch {}
+        },
+        onError: (err) => {
+          statusText.textContent = 'Failed to load splat: ' + (err?.message || err);
+        },
+      });
+      mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
+      scene.add(mesh);
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        camera.position.copy(defaultPos);
+        controls.target.copy(defaultTarget);
+        controls.update();
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+
+      const animate = () => {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      };
+      animate();
+    }
   </script>
 </body>
 </html>

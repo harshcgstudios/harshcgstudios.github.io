@@ -658,7 +658,7 @@
                 cleanupSpeedObserver = () => frameEl.removeEventListener('load', onLoad);
             };
 
-            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed, yup }) => {
+            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed, yup, world, worldMeta }) => {
                 if (!isSafeUrl(content)) {
                     showError('Invalid splat content URL.');
                     return;
@@ -674,6 +674,11 @@
                     const resolvedContent = new URL(content, new URL('viewer/index.html', window.location.href)).href;
                     sparkUrl.searchParams.set('content', resolvedContent);
                     if (yup) sparkUrl.searchParams.set('yup', '1');
+                    if (world) sparkUrl.searchParams.set('world', '1');
+                    if (worldMeta && isSafeUrl(worldMeta)) {
+                        const resolvedWorldMeta = new URL(worldMeta, new URL('viewer/index.html', window.location.href)).href;
+                        sparkUrl.searchParams.set('worldMeta', resolvedWorldMeta);
+                    }
                     frameEl.src = sparkUrl.href;
                     fullscreenLink.href = getShareUrl(id);
                     return;

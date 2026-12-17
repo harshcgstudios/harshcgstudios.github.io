@@ -2,6 +2,18 @@
   "default": "troll_walk_4d",
   "models": [
     {
+      "id": "cyber_dock_360",
+      "title": "Cyber-Dock 360°",
+      "badge": "360°",
+      "meta": "360° Walkable 3DGS Environment \u00b7 44 Cameras \u00b7 1.55M Web Splats (6M Master)",
+      "thumb": "thumbs/cyber_dock_360.webp",
+      "content": "../models/cyber_dock_44cam.spz",
+      "worldMeta": "../models/cyber_dock_44cam.world.json",
+      "sogstrot": "0,0,0",
+      "noanim": true,
+      "world": true
+    },
+    {
       "id": "troll_walk_4d",
       "title": "Troll Walk Cycle",
       "badge": "4D",
