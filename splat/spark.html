@@ -17,9 +17,13 @@
     .pill { background: rgba(12, 13, 16, 0.8); border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; padding: 4px 10px; border-radius: 6px; font-size: 11px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
     .btn { position: fixed; top: 12px; right: 12px; z-index: 10; background: rgba(12, 13, 16, 0.82); border: 1px solid #44403c; color: #e7e5e4; padding: 5px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; font-family: inherit; backdrop-filter: blur(6px); }
     .btn:hover { background: #1c1917; border-color: #78716c; }
-    #status { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; background: rgba(0,0,0,0.82); font-size: 12px; color: #a5f3fc; z-index: 20; padding: 20px; text-align: center; }
+    #status { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: rgba(0,0,0,0.86); font-size: 12px; color: #a5f3fc; z-index: 20; padding: 20px; text-align: center; }
     #status.hidden { display: none; }
-    .sub-hint { font-size: 10px; color: #94a3b8; }
+    .sub-hint { font-size: 11px; color: #94a3b8; max-width: 420px; }
+    .prog-wrap { width: min(280px, 78vw); height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.25); }
+    .prog-bar { width: 4%; height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8, #67e8f9); transition: width 0.14s ease-out; }
+    .retry-btn { display: none; margin-top: 4px; background: rgba(8, 47, 73, 0.9); border: 1px solid rgba(56, 189, 248, 0.65); color: #e0f2fe; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-family: inherit; cursor: pointer; }
+    .retry-btn:hover { background: rgba(14, 116, 144, 0.95); }
 
     /* 360 Walkable World controls (mobile + desktop) */
     .world-ui { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 12; display: none; align-items: flex-end; justify-content: space-between; padding: 0 14px; pointer-events: none; gap: 10px; }
@@ -59,8 +63,8 @@
     }
     .preset-btn:hover, .preset-btn.on { border-color: rgba(56, 189, 248, 0.75); color: #bae6fd; background: rgba(8, 47, 73, 0.78); }
     .desk-hint {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 11;
-      background: rgba(12, 13, 16, 0.7); border: 1px solid rgba(255,255,255,0.12);
+      position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); z-index: 11;
+      background: rgba(12, 13, 16, 0.72); border: 1px solid rgba(255,255,255,0.12);
       color: #94a3b8; padding: 4px 10px; border-radius: 6px; font-size: 10px; pointer-events: none;
       display: none; white-space: nowrap;
     }
@@ -76,9 +80,9 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://esm.sh/three@0.174.0",
-        "three/addons/": "https://esm.sh/three@0.174.0/examples/jsm/",
-        "@sparkjsdev/spark": "https://esm.sh/@sparkjsdev/spark@2.4.0?deps=three@0.174.0"
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/",
+        "@sparkjsdev/spark": "./vendor/spark/spark.module.js"
       }
     }
   </script>
@@ -91,7 +95,9 @@
   <button id="resetBtn" class="btn" type="button">Reset Cam</button>
   <div id="status">
     <div id="statusText">Loading splat in Spark 2.4...</div>
-    <div id="statusSub" class="sub-hint"></div>
+    <div id="progWrap" class="prog-wrap"><div id="progBar" class="prog-bar"></div></div>
+    <div id="statusSub" class="sub-hint">Starting local WebGL2 engine…</div>
+    <button id="retryBtn" class="retry-btn" type="button">Retry</button>
   </div>
   <canvas id="c"></canvas>
 
@@ -110,7 +116,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+    import { SparkRenderer, SplatMesh, SplatFileType } from '@sparkjsdev/spark';
 
     const params = new URLSearchParams(location.search);
     const content = params.get('content');
@@ -121,20 +127,90 @@
     const statusEl = document.getElementById('status');
     const statusText = document.getElementById('statusText');
     const statusSub = document.getElementById('statusSub');
+    const progBar = document.getElementById('progBar');
+    const progWrap = document.getElementById('progWrap');
+    const retryBtn = document.getElementById('retryBtn');
     const countEl = document.getElementById('count');
     const modePill = document.getElementById('modePill');
     const canvas = document.getElementById('c');
 
+    retryBtn.addEventListener('click', () => location.reload());
+
+    const fmtMB = (b) => `${(b / 1048576).toFixed(1)} MB`;
+    const setProgress = (title, sub, pct) => {
+      statusText.textContent = title;
+      if (sub !== undefined) statusSub.textContent = sub;
+      if (typeof pct === 'number') progBar.style.width = `${Math.max(3, Math.min(100, pct))}%`;
+    };
+    const showError = (title, detail) => {
+      statusEl.classList.remove('hidden');
+      progWrap.style.display = 'none';
+      statusText.style.color = '#fca5a5';
+      statusText.textContent = title;
+      statusSub.textContent = detail || '';
+      retryBtn.style.display = 'inline-block';
+    };
+
     if (!content) {
-      statusText.textContent = 'Missing ?content= splat URL';
+      showError('Missing ?content= splat URL', 'No 3D Gaussian Splat file was specified.');
       throw new Error('Missing content param');
     }
 
-    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isWorld, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isWorld && isMobile ? 1.5 : 2));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    renderer.setClearColor(0x000000, 1);
+    async function fetchSplatBytes(url, onProgress) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} while fetching splat`);
+      const total = Number(resp.headers.get('Content-Length') || 0);
+      if (!resp.body || !resp.body.getReader) {
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        onProgress(buf.byteLength, buf.byteLength);
+        return buf;
+      }
+      const reader = resp.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          loaded += value.byteLength;
+          onProgress(loaded, total);
+        }
+      }
+      const out = new Uint8Array(loaded);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.byteLength;
+      }
+      onProgress(loaded, Math.max(total, loaded));
+      return out;
+    }
+
+    function inferFileNameAndType(urlStr) {
+      const cleanPath = urlStr.split('?')[0].split('#')[0];
+      const fileName = cleanPath.split('/').pop() || 'scene.spz';
+      const lower = fileName.toLowerCase();
+      let fileType = undefined;
+      if (lower.endsWith('.spz')) fileType = SplatFileType.SPZ;
+      else if (lower.endsWith('.ply')) fileType = SplatFileType.PLY;
+      else if (lower.endsWith('.splat')) fileType = SplatFileType.SPLAT;
+      else if (lower.endsWith('.ksplat')) fileType = SplatFileType.KSPLAT;
+      else if (lower.endsWith('.sog')) fileType = SplatFileType.PCSOGSZIP;
+      return { fileName, fileType };
+    }
+
+    let renderer;
+    try {
+      const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !isWorld, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isWorld && isMobile ? 1.5 : 2));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.setClearColor(0x000000, 1);
+    } catch (err) {
+      showError('WebGL2 initialization failed', String(err?.message || err));
+      throw err;
+    }
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(isWorld ? 70 : 42, window.innerWidth / window.innerHeight, 0.05, isWorld ? 2000 : 200);
@@ -143,8 +219,7 @@
 
     if (isWorld) {
       modePill.textContent = 'SPARK 2.4 · 360° WORLD';
-      statusText.textContent = 'Loading 360° Gaussian Splat World...';
-      statusSub.textContent = 'Drag to look 360° · Move pad or pinch to fly around';
+      setProgress('Loading 360° Gaussian Splat World…', 'Fetching scene metadata…', 5);
 
       let worldMeta = null;
       if (worldMetaUrl) {
@@ -156,33 +231,6 @@
 
       const moveScale = Math.max(0.5, Number(worldMeta?.move_scale || 10.0));
       const baseSpeed = moveScale * 0.42;
-
-      const mesh = new SplatMesh({
-        url: content,
-        onLoad: () => {
-          statusEl.classList.add('hidden');
-          const n = mesh.numSplats ?? mesh.packedSplats?.numSplats;
-          if (typeof n === 'number' && n > 0) {
-            const label = n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M splats` : `${Math.round(n / 1000)}k splats`;
-            const cams = worldMeta?.cameras ? ` · ${worldMeta.cameras} cams` : '';
-            countEl.textContent = label + cams;
-            countEl.style.display = 'inline-block';
-          }
-        },
-        onError: (err) => {
-          statusText.textContent = 'Failed to load 360° world: ' + (err?.message || err);
-        },
-      });
-
-      if (worldMeta?.matrix) {
-        const m = new THREE.Matrix4().set(...worldMeta.matrix.flat());
-        mesh.matrixAutoUpdate = false;
-        mesh.matrix.copy(m);
-        mesh.matrixWorldNeedsUpdate = true;
-      } else {
-        mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
-      }
-      scene.add(mesh);
 
       // First-person rig: smooth yaw/pitch + movement + one-tap mobile presets
       const pos = new THREE.Vector3(0, 0, 0);
@@ -335,8 +383,8 @@
         renderer.setSize(window.innerWidth, window.innerHeight, false);
       });
 
-      // Expose quick debug hook for verification
-      window.__sparkWorld = { camera, mesh, pos, jumpTo, presets: PRESETS };
+      let mesh = null;
+      window.__sparkWorld = { camera, get mesh() { return mesh; }, pos, jumpTo, presets: PRESETS };
 
       let prevT = performance.now();
       const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -384,8 +432,59 @@
       };
       requestAnimationFrame(animate);
 
+      try {
+        const bytes = await fetchSplatBytes(content, (loaded, total) => {
+          if (total > 0) {
+            const pct = Math.round((loaded / total) * 85);
+            setProgress(
+              'Downloading 360° Gaussian Splat World…',
+              `${fmtMB(loaded)} / ${fmtMB(total)} (${Math.round((loaded / total) * 100)}%) · Drag to look 360° once ready`,
+              pct
+            );
+          } else {
+            setProgress('Downloading 360° Gaussian Splat World…', `${fmtMB(loaded)} downloaded…`, 45);
+          }
+        });
+
+        setProgress('Decoding 3D Splats on GPU…', `${fmtMB(bytes.byteLength)} downloaded · Building WebGL buffers`, 92);
+        await new Promise((r) => setTimeout(r, 25));
+
+        const { fileName, fileType } = inferFileNameAndType(content);
+        mesh = new SplatMesh({
+          fileBytes: bytes,
+          fileType,
+          fileName,
+          editable: false,
+          raycastable: false,
+        });
+
+        if (worldMeta?.matrix) {
+          const m = new THREE.Matrix4().set(...worldMeta.matrix.flat());
+          mesh.matrixAutoUpdate = false;
+          mesh.matrix.copy(m);
+          mesh.matrixWorldNeedsUpdate = true;
+        } else {
+          mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
+        }
+        scene.add(mesh);
+        await mesh.initialized;
+
+        setProgress('Ready', '', 100);
+        statusEl.classList.add('hidden');
+        const n = mesh.numSplats ?? mesh.packedSplats?.numSplats;
+        if (typeof n === 'number' && n > 0) {
+          const label = n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M splats` : `${Math.round(n / 1000)}k splats`;
+          const cams = worldMeta?.cameras ? ` · ${worldMeta.cameras} cams` : '';
+          countEl.textContent = label + cams;
+          countEl.style.display = 'inline-block';
+        }
+      } catch (err) {
+        console.error('Spark 360 world load error:', err);
+        showError('Failed to load 360° world', String(err?.message || err));
+      }
+
     } else {
-      // Existing static 3D object OrbitControls viewer (Orc Bust / Orc Full-Body untouched)
+      // Existing static 3D object OrbitControls viewer (Orc Bust / Orc Full-Body)
       camera.position.set(0, 0.85, 3.2);
       const controls = new OrbitControls(camera, canvas);
       controls.enableDamping = true;
@@ -393,39 +492,6 @@
 
       let defaultPos = new THREE.Vector3(0, 0.85, 3.2);
       let defaultTarget = new THREE.Vector3(0, 0.75, 0);
-
-      const mesh = new SplatMesh({
-        url: content,
-        onLoad: () => {
-          statusEl.classList.add('hidden');
-          try {
-            const n = mesh.numSplats ?? mesh.packedSplats?.numSplats;
-            if (typeof n === 'number' && n > 0) {
-              countEl.textContent = `${Math.round(n / 1000)}k splats`;
-              countEl.style.display = 'inline-block';
-            }
-            const box = mesh.getBoundingBox?.();
-            if (box && !box.isEmpty()) {
-              const center = new THREE.Vector3();
-              const size = new THREE.Vector3();
-              box.getCenter(center);
-              box.getSize(size);
-              const maxDim = Math.max(size.x, size.y, size.z, 0.4);
-              const dist = maxDim * 1.85;
-              defaultTarget.copy(center);
-              defaultPos.set(center.x, center.y + size.y * 0.04, center.z + dist);
-              camera.position.copy(defaultPos);
-              controls.target.copy(defaultTarget);
-              controls.update();
-            }
-          } catch {}
-        },
-        onError: (err) => {
-          statusText.textContent = 'Failed to load splat: ' + (err?.message || err);
-        },
-      });
-      mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
-      scene.add(mesh);
 
       document.getElementById('resetBtn').addEventListener('click', () => {
         camera.position.copy(defaultPos);
@@ -445,6 +511,58 @@
         renderer.render(scene, camera);
       };
       animate();
+
+      try {
+        const bytes = await fetchSplatBytes(content, (loaded, total) => {
+          if (total > 0) {
+            const pct = Math.round((loaded / total) * 85);
+            setProgress('Downloading 3D Gaussian Splat…', `${fmtMB(loaded)} / ${fmtMB(total)} (${Math.round((loaded / total) * 100)}%)`, pct);
+          } else {
+            setProgress('Downloading 3D Gaussian Splat…', `${fmtMB(loaded)} downloaded…`, 45);
+          }
+        });
+
+        setProgress('Decoding 3D Splats on GPU…', `${fmtMB(bytes.byteLength)} downloaded`, 92);
+        await new Promise((r) => setTimeout(r, 25));
+
+        const { fileName, fileType } = inferFileNameAndType(content);
+        const mesh = new SplatMesh({
+          fileBytes: bytes,
+          fileType,
+          fileName,
+          editable: false,
+          raycastable: false,
+        });
+        mesh.rotation.set(0, 0, isYup ? 0 : Math.PI);
+        scene.add(mesh);
+        await mesh.initialized;
+
+        statusEl.classList.add('hidden');
+        try {
+          const n = mesh.numSplats ?? mesh.packedSplats?.numSplats;
+          if (typeof n === 'number' && n > 0) {
+            countEl.textContent = `${Math.round(n / 1000)}k splats`;
+            countEl.style.display = 'inline-block';
+          }
+          const box = mesh.getBoundingBox?.();
+          if (box && !box.isEmpty()) {
+            const center = new THREE.Vector3();
+            const size = new THREE.Vector3();
+            box.getCenter(center);
+            box.getSize(size);
+            const maxDim = Math.max(size.x, size.y, size.z, 0.4);
+            const dist = maxDim * 1.85;
+            defaultTarget.copy(center);
+            defaultPos.set(center.x, center.y + size.y * 0.04, center.z + dist);
+            camera.position.copy(defaultPos);
+            controls.target.copy(defaultTarget);
+            controls.update();
+          }
+        } catch {}
+      } catch (err) {
+        console.error('Spark static load error:', err);
+        showError('Failed to load splat', String(err?.message || err));
+      }
     }
   </script>
 </body>

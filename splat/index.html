@@ -671,6 +671,7 @@
 
                 if (noanim) {
                     const sparkUrl = new URL('spark.html', window.location.href);
+                    sparkUrl.searchParams.set('v', '2.5');
                     const resolvedContent = new URL(content, new URL('viewer/index.html', window.location.href)).href;
                     sparkUrl.searchParams.set('content', resolvedContent);
                     if (yup) sparkUrl.searchParams.set('yup', '1');
