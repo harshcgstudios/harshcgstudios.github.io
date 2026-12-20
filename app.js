@@ -302,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Only rebuild layout if iframe is currently loaded to stop video/audio playback
             if (reelPlayTrigger.querySelector('iframe')) {
                 reelPlayTrigger.innerHTML = `
-                    <img class="reel-thumbnail" src="assets/images/hero_guardians.png?v=1.2" alt="Showreel Cover">
+                    <img class="reel-thumbnail" src="assets/images/showreel_2027_cover.jpg?v=1.0" alt="Harsh Borah Showreel 2027 Cover">
                     <div class="reel-overlay">
                         <div class="play-btn">
                             <div class="play-btn-pulse"></div>
@@ -1559,7 +1559,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (reelPlayTrigger) {
             reelPlayTrigger.addEventListener('click', () => {
                 reelPlayTrigger.innerHTML = `
-                    <iframe src="https://player.vimeo.com/video/360443751?autoplay=1&muted=0" 
+                    <iframe src="https://player.vimeo.com/video/1256879854?autoplay=1&muted=0&title=0&byline=0&portrait=0" 
                             width="100%" 
                             height="100%" 
                             frameborder="0" 
