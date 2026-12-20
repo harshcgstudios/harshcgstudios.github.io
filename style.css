@@ -101,6 +101,8 @@ button {
 .sidebar {
     width: var(--sidebar-width);
     height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     background: var(--bg-sidebar);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -112,7 +114,14 @@ button {
     left: 0;
     z-index: 100;
     transition: var(--transition-smooth);
-    padding: 40px 30px;
+    padding: 40px 30px calc(36px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .sidebar-brand {
@@ -121,6 +130,7 @@ button {
     align-items: center;
     text-align: center;
     margin-bottom: 40px;
+    flex-shrink: 0;
 }
 
 .avatar-wrapper {
@@ -227,6 +237,12 @@ button {
 }
 
 /* Sidebar Menu */
+.nav-menu-wrapper {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
 .nav-menu {
     list-style: none;
     display: flex;
@@ -307,8 +323,10 @@ button {
     display: flex;
     flex-direction: column;
     gap: 15px;
+    margin-top: 20px;
     padding-top: 20px;
     border-top: 1px solid var(--border-subtle);
+    flex-shrink: 0;
 }
 
 .social-links {
@@ -1857,6 +1875,7 @@ button {
     .sidebar {
         left: -100%;
         width: 300px;
+        padding: 24px 22px calc(32px + env(safe-area-inset-bottom, 0px));
         box-shadow: 20px 0 50px rgba(0, 0, 0, 0.8);
     }
     
@@ -1944,6 +1963,70 @@ button {
         width: 36px;
         height: 36px;
         font-size: 1rem;
+    }
+}
+
+/* Short-Viewport Sidebar Compaction (Z Fold inner screen, landscape phones, compact laptops) */
+@media (max-height: 860px) {
+    .sidebar {
+        padding: 22px 22px calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .sidebar-brand {
+        margin-bottom: 18px;
+    }
+
+    .avatar-wrapper {
+        width: 82px;
+        height: 82px;
+        margin-bottom: 12px;
+    }
+
+    .ves-trophy-img {
+        width: 46px;
+        max-height: 78px;
+    }
+
+    .nav-menu {
+        gap: 4px;
+    }
+
+    .nav-item a {
+        padding: 9px 14px;
+        font-size: 0.9rem;
+    }
+
+    .sidebar-footer {
+        margin-top: 14px;
+        padding-top: 14px;
+        gap: 10px;
+    }
+}
+
+@media (max-height: 680px) {
+    .avatar-wrapper {
+        width: 66px;
+        height: 66px;
+        margin-bottom: 8px;
+    }
+
+    .sidebar-ves-trophy {
+        margin-top: 4px;
+        margin-bottom: 4px;
+    }
+
+    .ves-trophy-img {
+        width: 38px;
+        max-height: 62px;
+    }
+
+    .sidebar-brand {
+        margin-bottom: 12px;
+    }
+
+    .nav-item a {
+        padding: 8px 12px;
+        font-size: 0.88rem;
     }
 }
 
