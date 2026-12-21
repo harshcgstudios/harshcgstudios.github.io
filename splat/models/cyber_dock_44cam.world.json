@@ -29,16 +29,17 @@
   "num_cameras": 10824,
   "title": "Cyber-Dock 360\u00b0 Megacity",
   "cameras": 44,
-  "splats_total": 5998533,
+  "splats_total": 5954582,
   "sh_degree": 3,
   "fx": "cyber_dock_44cam.fx.json",
+  "depth": "cyber_dock_44cam.depth.bin",
   "chunks": [
-    "cyber_dock_44cam/part0.spz",
-    "cyber_dock_44cam/part1.spz",
-    "cyber_dock_44cam/part2.spz",
-    "cyber_dock_44cam/part3.spz",
-    "cyber_dock_44cam/part4.spz",
-    "cyber_dock_44cam/part5.spz"
+    "cyber_dock_44cam/part0.spz?v=4",
+    "cyber_dock_44cam/part1.spz?v=4",
+    "cyber_dock_44cam/part2.spz?v=4",
+    "cyber_dock_44cam/part3.spz?v=4",
+    "cyber_dock_44cam/part4.spz?v=4",
+    "cyber_dock_44cam/part5.spz?v=4"
   ],
   "chunk_mib": [
     17.34,

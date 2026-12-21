@@ -144,7 +144,7 @@
   <script type="module">
     import * as THREE from "three";
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=1.0";
+    import { createCyberDockFX } from "./fx-engine.js?v=2.0";
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -221,7 +221,7 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameT) / 1000));
       lastFrameT = now;
       controls.update(rig, camera);
-      if (fxEngine) fxEngine.update(dt);
+      if (fxEngine) fxEngine.update(dt, camera);
       renderer.render(scene, camera);
     });
 
@@ -239,14 +239,18 @@
       const m = new THREE.Matrix4().set(...meta.matrix.flat());
       const baseDir = new URL("./", new URL(worldUrl, location.href)).href;
 
-      // Mount real-time 3D Gaussian Splat FX engine (smoke, wire sparks, neon flicker, beacons)
+      // Mount 60 FPS GLSL volumetric FX engine + invisible 3D depth occluder (ZERO Spark re-sort!)
       if (meta.fx) {
         try {
-          const fxRes = await fetch(new URL(meta.fx, baseDir).href + "?t=" + Date.now());
+          const [fxRes, depthRes] = await Promise.all([
+            fetch(new URL(meta.fx, baseDir).href + "?t=" + Date.now()),
+            meta.depth ? fetch(new URL(meta.depth, baseDir).href + "?v=2").catch(() => null) : Promise.resolve(null),
+          ]);
           if (fxRes.ok) {
             const fxConfig = await fxRes.json();
-            fxEngine = createCyberDockFX(fxConfig, { isMobile });
-            scene.add(fxEngine.mesh);
+            const depthBuffer = (depthRes && depthRes.ok) ? await depthRes.arrayBuffer() : null;
+            fxEngine = createCyberDockFX(fxConfig, { isMobile, depthBuffer });
+            scene.add(fxEngine.root);
             window.splatkit.fx = fxEngine;
             const bFx = $("bFx");
             bFx.hidden = false;
