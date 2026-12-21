@@ -41,6 +41,7 @@
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
     .tools button:hover { border-color: var(--accent); color: var(--accent); }
+    .tools button.on { border-color: var(--accent); color: var(--accent); background: rgba(255, 170, 0, 0.14); }
 
     .loading {
       position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
@@ -117,6 +118,7 @@
       <div class="stream-bar" id="streamBar"><i id="streamFill"></i></div>
     </div>
     <div class="tools">
+      <button id="bFx" type="button" class="on" hidden title="Toggle live animated smoke, wire sparks, neon flicker and beacons">FX: LIVE</button>
       <button id="bReset" type="button">Reset view</button>
       <button id="bFull" type="button">Fullscreen</button>
     </div>
@@ -142,6 +144,7 @@
   <script type="module">
     import * as THREE from "three";
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
+    import { createCyberDockFX } from "./fx-engine.js?v=1.0";
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -212,8 +215,13 @@
     bindElev("upBtn", 1);
     bindElev("dnBtn", -1);
 
-    renderer.setAnimationLoop(() => {
+    let fxEngine = null;
+    let lastFrameT = performance.now();
+    renderer.setAnimationLoop((now) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameT) / 1000));
+      lastFrameT = now;
       controls.update(rig, camera);
+      if (fxEngine) fxEngine.update(dt);
       renderer.render(scene, camera);
     });
 
@@ -230,6 +238,30 @@
 
       const m = new THREE.Matrix4().set(...meta.matrix.flat());
       const baseDir = new URL("./", new URL(worldUrl, location.href)).href;
+
+      // Mount real-time 3D Gaussian Splat FX engine (smoke, wire sparks, neon flicker, beacons)
+      if (meta.fx) {
+        try {
+          const fxRes = await fetch(new URL(meta.fx, baseDir).href + "?t=" + Date.now());
+          if (fxRes.ok) {
+            const fxConfig = await fxRes.json();
+            fxEngine = createCyberDockFX(fxConfig, { isMobile });
+            scene.add(fxEngine.mesh);
+            window.splatkit.fx = fxEngine;
+            const bFx = $("bFx");
+            bFx.hidden = false;
+            bFx.onclick = () => {
+              const next = !fxEngine.enabled;
+              fxEngine.setEnabled(next);
+              bFx.classList.toggle("on", next);
+              bFx.textContent = next ? "FX: LIVE" : "FX: OFF";
+            };
+          }
+        } catch (fxErr) {
+          console.warn("FX load skipped:", fxErr);
+        }
+      }
+
       const chunks = Array.isArray(meta.chunks) && meta.chunks.length ? meta.chunks : [meta.splat];
       const total = chunks.length;
       let loadedSplats = 0;

@@ -31,6 +31,7 @@
   "cameras": 44,
   "splats_total": 5998533,
   "sh_degree": 3,
+  "fx": "cyber_dock_44cam.fx.json",
   "chunks": [
     "cyber_dock_44cam/part0.spz",
     "cyber_dock_44cam/part1.spz",

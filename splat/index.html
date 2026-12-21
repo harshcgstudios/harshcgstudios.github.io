@@ -671,7 +671,7 @@
 
                 if (world && worldMeta && isSafeUrl(worldMeta)) {
                     const worldUrl = new URL('world.html', window.location.href);
-                    worldUrl.searchParams.set('v', '3.0');
+                    worldUrl.searchParams.set('v', '3.1');
                     const resolvedWorldMeta = new URL(worldMeta, new URL('viewer/index.html', window.location.href)).href;
                     worldUrl.searchParams.set('world', resolvedWorldMeta);
                     frameEl.src = worldUrl.href;
