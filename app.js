@@ -302,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Only rebuild layout if iframe is currently loaded to stop video/audio playback
             if (reelPlayTrigger.querySelector('iframe')) {
                 reelPlayTrigger.innerHTML = `
-                    <img class="reel-thumbnail" src="assets/images/showreel_2027_cover.jpg?v=1.0" alt="Harsh Borah Showreel 2027 Cover">
+                    <img class="reel-thumbnail" src="assets/images/showreel_2027_cover.jpg?v=2.0" alt="Harsh Borah Showreel 2027 Cover">
                     <div class="reel-overlay">
                         <div class="play-btn">
                             <div class="play-btn-pulse"></div>
