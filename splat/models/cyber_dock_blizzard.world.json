@@ -1,0 +1,55 @@
+{
+  "matrix": [
+    [
+      0.8783946636731584,
+      -0.004195390782503396,
+      0.47791758026536507,
+      -0.48419413129005046
+    ],
+    [
+      0.014998955676790346,
+      -0.9992269475515579,
+      -0.036339215943691626,
+      0.0655352928541592
+    ],
+    [
+      0.4777005821214007,
+      0.03908843797056437,
+      -0.8776526920473134,
+      -0.45005105312653143
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "move_scale": 10.551291087543206,
+  "num_cameras": 10824,
+  "title": "Cyber-Dock 360° · Frozen Blizzard",
+  "cameras": 44,
+  "splats_total": 3650000,
+  "sh_degree": 1,
+  "fx": "cyber_dock_44cam.fx.json",
+  "depth": "cyber_dock_44cam.depth_hi.bin",
+  "ice_mask": "blizzard_ice_mask.webp",
+  "env_map": "blizzard_env.webp",
+  "lights": "blizzard_lights.json",
+  "chunks": [
+    "cyber_dock_blizzard/part0.spz?v=1",
+    "cyber_dock_blizzard/part1.spz?v=1",
+    "cyber_dock_blizzard/part2.spz?v=1",
+    "cyber_dock_blizzard/part3.spz?v=1",
+    "cyber_dock_blizzard/part4.spz?v=1",
+    "cyber_dock_blizzard/part5.spz?v=1"
+  ],
+  "chunk_mib": [
+    11.12,
+    11.12,
+    11.12,
+    11.11,
+    11.11,
+    11.11
+  ]
+}

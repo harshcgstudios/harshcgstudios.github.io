@@ -4,11 +4,11 @@
     {
       "id": "cyber_dock_360",
       "title": "Cyber-Dock 360°",
-      "badge": "360°",
-      "meta": "360° Walkable 3DGS Environment \u00b7 44 Cameras \u00b7 6.0M Full SH3 Splats",
+      "badge": "360° · 3X",
+      "meta": "360° Walkable 3DGS · Daytime · Thunderstorm Rain · 2K Frozen Blizzard · 3D Audio",
       "thumb": "thumbs/cyber_dock_360.webp",
-      "content": "../models/cyber_dock_44cam.world.json?v=3",
-      "worldMeta": "../models/cyber_dock_44cam.world.json?v=3",
+      "content": "../models/cyber_dock_44cam.world.json?v=4",
+      "worldMeta": "../models/cyber_dock_44cam.world.json?v=4",
       "sogstrot": "0,0,0",
       "noanim": true,
       "world": true
