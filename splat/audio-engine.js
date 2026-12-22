@@ -365,8 +365,8 @@ export function createSpatialAudio(fxConfig) {
       steamGains[i].gain.setTargetAtTime((i === 0 ? 0.26 : 0.21) * fxMul, now, 0.15);
     }
 
-    // Patrolling distant Spinner turbine drone glides overhead in 3D!
-    const shipAmp = Math.max(night, rain * 0.55) * fxMul;
+    // Patrolling distant Spinner turbine drone glides overhead in 3D during Night Blade Runner!
+    const shipAmp = night * fxMul;
     shipGain.gain.setTargetAtTime(0.34 * shipAmp, now, 0.2);
     if (closestShipPos && shipPanner) {
       setPannerPos(shipPanner, closestShipPos.x, closestShipPos.y, closestShipPos.z, now);

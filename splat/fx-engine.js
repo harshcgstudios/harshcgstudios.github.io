@@ -15,7 +15,7 @@
 //  11: Additive sparks, arcs, neon light pools, dock work-lights, ship lights, splashes, drips & beacons
 
 import * as THREE from "three";
-import { createBladeRunnerFX } from "./fx-bladerunner.js?v=1.0";
+import { createBladeRunnerFX } from "./fx-bladerunner.js?v=2.0";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -370,6 +370,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
   const sparkEmitters   = emitters.filter((e) => e.kind === "spark");
   const neonEmitters    = emitters.filter((e) => e.kind === "sign" || e.kind === "neon");
   const beaconEmitters  = emitters.filter((e) => e.kind === "beacon");
+  const neonLights      = Array.isArray(fxConfig?.neon_lights) ? fxConfig.neon_lights : [];
   const heroRedNeon     = neonEmitters.find((e) => e.id === "neon_right_red");
   const heroCyanNeon    = neonEmitters.find((e) => e.id === "neon_left_cyan");
 
@@ -590,8 +591,8 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     });
   }
 
-  // Headroom for sparks + boosted night neon light pools + dock work lights + ship strobes + rain splashes + drips + beacons + motes
-  const maxGlow = sparkSystems.length * (sparksPerEmitter + 4) + neonEmitters.length * 4 + beaconEmitters.length * 2 + motes.length + 180;
+  // Headroom for sparks + boosted night neon light pools + auto-discovered 3D signboard bounce washes + dock lights + ships + drips + splashes
+  const maxGlow = sparkSystems.length * (sparksPerEmitter + 4) + neonEmitters.length * 4 + neonLights.length * 3 + beaconEmitters.length * 2 + motes.length + 200;
   const glowGeo = new THREE.InstancedBufferGeometry();
   glowGeo.index = sparkPlane.index;
   glowGeo.attributes.position = sparkPlane.attributes.position;
@@ -621,7 +622,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     side: THREE.DoubleSide,
   });
   const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-  glowMesh.renderOrder = 11;
+  glowMesh.renderOrder = 12;
   glowMesh.frustumCulled = false;
   root.add(glowMesh);
 
@@ -842,30 +843,46 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       }
     }
 
-    // Flickering Neon Signs -> subtle in Day, BLAZING atmospheric neon halos & color-wash pools in Night Blade Runner!
+    // Flickering Neon Signs -> subtle in Day, BLAZING atmospheric neon halos & wet-surface color washes in Night Blade Runner!
     for (let i = 0; i < neonEmitters.length; i++) {
       const em = neonEmitters[i];
       const [ox, oy, oz] = em.pos;
       const flick = em.id === "neon_right_red" ? heroRedFlick : neonFlicker(t, i * 2.17 + 0.8);
       const col = em.color || [1.0, 0.25, 0.2];
       const sz = em.size || 1.3;
-      // Core tube glow (blazes bright right over the darkened sign in Night Blade Runner!)
-      const coreAlpha = (0.12 + 0.62 * nightFactor + 0.08 * rainFactor) * flick;
-      pushGlow(ox, oy, oz, 0, 0, 0, sz * (1.1 + 0.45 * nightFactor), sz * (2.4 + 0.7 * nightFactor), coreAlpha, col[0], col[1], col[2], 1.0);
-      // Wide misty atmospheric neon wash illuminating nearby rainy air & structures at night!
-      if (nightFactor > 0.02) {
-        pushGlow(ox, oy, oz, 0, 0, 0, sz * 5.2, sz * 6.5, 0.24 * nightFactor * flick, col[0], col[1], col[2], 1.0);
+      const coreAlpha = (0.14 + 0.58 * nightFactor + 0.12 * rainFactor) * flick;
+      pushGlow(ox, oy, oz, 0, 0, 0, sz * (1.2 + 0.55 * nightFactor), sz * (2.6 + 0.9 * nightFactor), coreAlpha, col[0], col[1], col[2], 1.0);
+      if (nightFactor > 0.02 || rainFactor > 0.05) {
+        const hazeStr = (0.34 * nightFactor + 0.09 * rainFactor) * flick;
+        pushGlow(ox, oy, oz, 0, 0, 0, sz * 6.5, sz * 7.8, hazeStr, col[0], col[1], col[2], 1.0);
       }
     }
 
-    // Subtle Central Loading Dock Night Work-Lights (cool cyan terminal glow + warm amber hazard lamp)
+    // All 10 real auto-discovered 3D neon signboards cast atmospheric misty bloom + colored wet-ground bounce light!
+    if (nightFactor > 0.02 || rainFactor > 0.08) {
+      const glowEnv = 0.28 * nightFactor + 0.08 * rainFactor;
+      for (let i = 0; i < neonLights.length; i++) {
+        const nl = neonLights[i];
+        const [ox, oy, oz] = nl.pos;
+        const [cr, cg, cb] = nl.color;
+        const w = Math.min(1.8, nl.weight || 1.0);
+        const fl = i === 0 ? heroRedFlick : (0.90 + 0.10 * Math.sin(t * (2.4 + i * 1.1) + i * 3.2));
+        // Soft atmospheric wet-mist halo right on the glowing signboard
+        pushGlow(ox, oy, oz, 0, 0, 0, 3.6 * w, 4.4 * w, glowEnv * 0.92 * fl, cr, cg, cb, 1.0);
+        // Colored wet-surface light reflection pool cast onto the damp tarmac right underneath!
+        if (oy > floorY + 0.8 && oy < floorY + 24.0) {
+          const dropFade = Math.max(0.25, 1.0 - (oy - floorY) / 28.0);
+          pushGlow(ox, floorY + 0.25, oz, 0, 0, 0, 6.2 * w, 2.2 * w, glowEnv * 0.68 * dropFade * fl, cr, cg, cb, 1.0);
+        }
+      }
+    }
+
+    // Central Loading Dock Night Work-Lights (crisp cyan terminal glow + warm amber hazard lamp)
     if (nightFactor > 0.02) {
       const dockPulse = 0.88 + 0.12 * Math.sin(t * 2.4);
-      // Cyan control console glow on central dock platform
-      pushGlow(-1.4, -0.65, -6.2, 0, 0, 0, 2.8, 2.2, 0.24 * nightFactor * dockPulse, 0.14, 0.88, 1.0, 1.0);
-      pushGlow( 1.2, -0.55, -6.5, 0, 0, 0, 2.4, 2.0, 0.20 * nightFactor * dockPulse, 0.14, 0.88, 1.0, 1.0);
-      // Warm amber industrial flood wash near central steps
-      pushGlow( 0.0, -1.35, -4.8, 0, 0, 0, 5.2, 3.6, 0.14 * nightFactor, 1.0, 0.54, 0.16, 1.0);
+      pushGlow(-1.4, -0.65, -6.2, 0, 0, 0, 3.4, 2.6, 0.34 * nightFactor * dockPulse, 0.14, 0.92, 1.0, 1.0);
+      pushGlow( 1.2, -0.55, -6.5, 0, 0, 0, 2.8, 2.2, 0.28 * nightFactor * dockPulse, 0.14, 0.92, 1.0, 1.0);
+      pushGlow( 0.0, -1.35, -4.8, 0, 0, 0, 6.4, 4.2, 0.22 * nightFactor, 1.0, 0.56, 0.14, 1.0);
     }
 
     // Skyline Aircraft Warning Beacons (crimson strobes shine dramatically at night!)

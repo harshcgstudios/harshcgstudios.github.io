@@ -1,14 +1,14 @@
-// Blade Runner Rain & Night Atmosphere FX Module for Cyber-Dock 360°
-// Plugs directly into fx-engine.js with ZERO Spark SplatMesh re-sorting (locked 60 FPS!).
-// Layers:
-//  - Night Blade Runner storm sky dome (depth-masked cleanly behind 360x180 skyscraper silhouettes)
-//  - Real-time Day-for-Night & Wet Overcast multiply atmosphere relight pass
-//  - Terrain-hugging 512x512 floor-masked wet concrete darkening + mirror puddle reflections
-//    with 3-layer expanding concentric raindrop ripples, 360° world-aligned env reflections & live neon streaks
+// Blade Runner Rain & Night Atmosphere FX Module (v2) for Cyber-Dock 360°
+// ZERO Spark SplatMesh re-sorting (locked 60 FPS!).
+// Fixes & Features:
+//  - Silky-smooth ray-direction Day-for-Night & Wet-Overcast atmosphere relight (ZERO blocky sky squares!)
+//  - Real 3D glowing neon signboards extracted directly from the 6M splat (12,979 emissive splats in 203 KB!)
+//    lighting up every original signboard, hologram screen & dock terminal in true 3D at night!
+//  - Expanded wet reflective concrete tarmac + mirror puddles with 3-layer expanding raindrop ripples
+//    reflecting the blazing-neon 360° env map + ALL 8 real 3D neon signboards + live overhead spark flashes!
 //  - 11 raycast-verified 3D wind-swaying hanging power cables & dangling live wires
-//  - 6 distant patrolling Blade Runner Spinners & heavy cargo barges with sweeping volumetric searchlights
-//  - Depth-occluded camera-wrapped 3D wind-tilted rain streaks catching crimson/cyan neon backlight,
-//    plus floor raindrop micro-splashes & viaduct overhead pipe water drips
+//  - 6 sleek aerodynamic Night Blade Runner Spinners with sweeping volumetric searchlights
+//  - Depth-occluded infinite 3D wind-tilted rain streaks catching neon backlight + floor splashes & viaduct drips
 
 import * as THREE from "three";
 
@@ -46,88 +46,7 @@ function loadRawTexture(loader, url, onLoad, { wrapRepeat = false } = {}) {
 }
 
 // ============================================================================
-// 1. NIGHT BLADE RUNNER STORM SKY DOME (Depth-masked strictly to open sky!)
-// ============================================================================
-const NIGHT_SKY_VERT = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    vec4 wPos = vec4(cameraPosition + position, 1.0);
-    gl_Position = projectionMatrix * viewMatrix * wPos;
-  }
-`;
-
-const NIGHT_SKY_FRAG = /* glsl */ `
-  precision highp float;
-  uniform float uTime;
-  uniform float uNight;
-  uniform float uRain;
-  varying vec3 vDir;
-
-  float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-  float fbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-    for (int i = 0; i < 4; i++) {
-      v += a * vnoise(p);
-      p = rot * p * 2.04 + vec2(7.3, 11.1);
-      a *= 0.5;
-    }
-    return v;
-  }
-
-  void main() {
-    float vis = max(uNight, uRain * 0.42);
-    if (vis < 0.005) discard;
-
-    vec3 d = normalize(vDir);
-    float el = clamp(d.y, -0.2, 1.0);
-    float az = atan(d.x, -d.z);
-
-    // Drifting storm cloud deck projected onto sky hemisphere
-    vec2 cloudUv = vec2(az * 2.1 - uTime * 0.032, pow(max(0.02, el + 0.06), 0.55) * 4.5);
-    float c1 = fbm(cloudUv);
-    float c2 = fbm(cloudUv * 2.1 + vec2(-uTime * 0.045, 3.4));
-    float clouds = smoothstep(0.28, 0.82, c1 * 0.68 + c2 * 0.32);
-
-    // Day Rain overcast brooding sky vs Night Blade Runner midnight neon-smog storm sky
-    vec3 rainHoriz = vec3(0.46, 0.52, 0.58);
-    vec3 rainZen   = vec3(0.26, 0.31, 0.37);
-    vec3 rainSky   = mix(rainHoriz, rainZen, smoothstep(0.0, 0.65, el));
-    rainSky = mix(rainSky, rainSky * 0.72, clouds * 0.65);
-
-    vec3 nightHoriz = vec3(0.11, 0.16, 0.22);
-    vec3 nightZen   = vec3(0.015, 0.026, 0.048);
-    vec3 nightSky   = mix(nightHoriz, nightZen, smoothstep(-0.02, 0.58, el));
-    // Subtle distant megacity neon smog glow along lower cloud bellies (warm orange/magenta + cyber teal)
-    float horizBand = exp(-pow((el - 0.10) / 0.16, 2.0));
-    float crimsonGlow = smoothstep(0.3, 1.0, sin(az - 0.8)) * horizBand;
-    float tealGlow    = smoothstep(0.2, 1.0, cos(az + 1.1)) * horizBand;
-    nightSky += vec3(0.16, 0.045, 0.06) * crimsonGlow * (0.45 + 0.55 * clouds);
-    nightSky += vec3(0.02, 0.11, 0.14)  * tealGlow    * (0.45 + 0.55 * clouds);
-    nightSky = mix(nightSky, nightSky * 0.48 + vec3(0.03, 0.05, 0.08), clouds * 0.72);
-
-    vec3 col = mix(rainSky, nightSky, uNight);
-    float alpha = mix(uRain * 0.45, 0.96, uNight) * smoothstep(-0.12, 0.06, el);
-    gl_FragColor = vec4(col, alpha);
-  }
-`;
-
-// ============================================================================
-// 2. FULLSCREEN MULTIPLY ATMOSPHERE RELIGHT PASS (Day-for-Night & Wet Soak)
+// 1. SILKY-SMOOTH FULLSCREEN MULTIPLY ATMOSPHERE RELIGHT (ZERO SKY PATCHES!)
 // ============================================================================
 const GRADE_VERT = /* glsl */ `
   varying vec2 vNdc;
@@ -141,35 +60,102 @@ const GRADE_FRAG = /* glsl */ `
   precision highp float;
   uniform float uRain;
   uniform float uNight;
+  uniform float uTime;
   uniform mat4 uInvProj;
   uniform mat4 uCamWorld;
   varying vec2 vNdc;
 
   void main() {
-    // Reconstruct world ray direction for smooth vertical atmospheric grading
     vec4 clip = vec4(vNdc, 1.0, 1.0);
     vec4 view = uInvProj * clip;
     vec3 dirW = normalize((uCamWorld * vec4(view.xyz / view.w, 0.0)).xyz);
     float el = clamp(dirW.y, -1.0, 1.0);
+    float az = atan(dirW.x, -dirW.z);
 
-    // Day Rain: cool wet overcast darkening (wet concrete & damp metal feel!)
-    vec3 rainMul = mix(vec3(0.76, 0.81, 0.88), vec3(0.68, 0.75, 0.84), smoothstep(-0.2, 0.5, el));
-    vec3 tint = mix(vec3(1.0), rainMul, uRain * (1.0 - uNight * 0.5));
+    // Day Rain: clean moody cool overcast wet soak (ZERO blocky depth steps!)
+    vec3 rainGround = vec3(0.76, 0.81, 0.88);
+    vec3 rainSky    = vec3(0.64, 0.72, 0.82);
+    vec3 rainMul    = mix(rainGround, rainSky, smoothstep(-0.15, 0.55, el));
+    vec3 tint       = mix(vec3(1.0), rainMul, uRain * (1.0 - uNight * 0.65));
 
-    // Night Blade Runner: deep cinematic midnight teal-blue soak (bright FX/neons/puddles draw AFTER this!)
-    vec3 nightGround = vec3(0.20, 0.25, 0.34);
-    vec3 nightHoriz  = vec3(0.24, 0.29, 0.38);
-    vec3 nightZenith = vec3(0.10, 0.14, 0.22);
-    vec3 nightMul = mix(nightGround, nightHoriz, smoothstep(-0.45, 0.05, el));
-    nightMul = mix(nightMul, nightZenith, smoothstep(0.08, 0.65, el));
+    // Night Blade Runner: pixel-perfect antialiased midnight indigo-teal storm grade!
+    // Keeps every skyscraper/chimney/wire silhouette 100% razor-crisp from the real 6M splats!
+    vec3 nightGround = vec3(0.19, 0.24, 0.34);
+    vec3 nightHoriz  = vec3(0.16, 0.22, 0.33);
+    vec3 nightZenith = vec3(0.065, 0.105, 0.195);
+    vec3 nightMul = mix(nightGround, nightHoriz, smoothstep(-0.42, 0.06, el));
+    nightMul = mix(nightMul, nightZenith, smoothstep(0.08, 0.68, el));
+    // Subtle organic slow-drifting dark cloud modulation strictly high overhead
+    float cloudWave = 0.90 + 0.10 * sin(az * 3.0 - uTime * 0.08 + el * 6.0) * cos(az * 5.0 + uTime * 0.05);
+    nightMul *= mix(1.0, cloudWave, smoothstep(0.18, 0.55, el));
+
     tint = mix(tint, nightMul, uNight);
-
     gl_FragColor = vec4(tint, 1.0);
   }
 `;
 
 // ============================================================================
-// 3. WET CONCRETE DARKENING + REFLECTIVE RIPPLING PUDDLE SHADER
+// 2. REAL 3D GLOWING NEON SIGNBOARDS EXTRACTED FROM THE 6M SPLAT (cyber_dock_neon.bin)
+// ============================================================================
+const NEON_SPLAT_VERT = /* glsl */ `
+  attribute vec3 aPos;
+  attribute vec3 aCol;
+  attribute float aRad;
+
+  uniform float uGlowScale;
+  uniform float uTime;
+
+  varying vec2 vUv;
+  varying vec3 vCol;
+  varying float vFlick;
+
+  void main() {
+    vUv = uv;
+    vCol = aCol;
+
+    // Gentle per-signboard spatial fluorescent shimmer (grouped by ~4m 3D block)
+    vec3 cell = floor(aPos * 0.25);
+    float seed = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    float s1 = sin(uTime * 2.7 + seed * 19.0);
+    float s2 = sin(uTime * 21.0 + seed * 7.3);
+    float burst = fract(uTime * 0.14 + seed * 1.7);
+    float glitch = (burst > 0.91 && burst < 0.96 && seed > 0.45) ? (s2 > 0.1 ? 0.42 : 1.22) : 1.0;
+    vFlick = (0.91 + 0.06 * s1 + 0.03 * s2) * glitch;
+
+    vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    // Expanded quad radius carries both crisp neon tube core + lush soft atmospheric bloom halo!
+    float r = aRad * uGlowScale;
+    vec3 wPos = aPos + camRight * (position.x * r) + camUp * (position.y * r);
+    gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
+  }
+`;
+
+const NEON_SPLAT_FRAG = /* glsl */ `
+  precision mediump float;
+  uniform float uIntensity;
+  varying vec2 vUv;
+  varying vec3 vCol;
+  varying float vFlick;
+
+  void main() {
+    if (uIntensity < 0.005) discard;
+    vec2 p = vUv * 2.0 - 1.0;
+    float r2 = dot(p, p);
+    if (r2 > 1.0) discard;
+
+    // Dual-lobe Gaussian: crisp original glowing neon character core + soft misty rainy-night bloom!
+    float core  = exp(-r2 * 10.5);
+    float halo  = exp(-r2 * 2.1) * 0.22;
+    float power = (core * 0.90 + halo) * uIntensity * vFlick;
+    // Slight hot white-pastel lift right in the center of the glowing neon tube
+    vec3 c = mix(vCol, min(vec3(1.0), vCol + vec3(0.32)), core * 0.45);
+    gl_FragColor = vec4(c * power, power);
+  }
+`;
+
+// ============================================================================
+// 3. WET CONCRETE DARKENING + HIGH-REFLECTION RIPPLING PUDDLES (8 REAL NEONS!)
 // ============================================================================
 const GROUND_VERT = /* glsl */ `
   uniform sampler2D uMaskTex;
@@ -181,7 +167,6 @@ const GROUND_VERT = /* glsl */ `
   varying vec2 vMaskUv;
 
   void main() {
-    // Plane spans [-uExtent, +uExtent] in X and Z (created rotated into XZ)
     vec2 xz = position.xz;
     vec2 mUv = (xz + uExtent) / (2.0 * uExtent);
     vMaskUv = mUv;
@@ -205,9 +190,8 @@ const WET_DARKEN_FRAG = /* glsl */ `
     float openTarmac = m.r;
     float skyOpen = m.b;
     float yard = m.a;
-    // Porous concrete absorbs water -> puddles & rain-soaked tarmac turn richly darker than sheltered dry spots
-    float soak = yard * (0.28 + 0.72 * openTarmac * skyOpen) * uWet;
-    vec3 mulCol = mix(vec3(1.0), vec3(0.46, 0.50, 0.56), soak);
+    float soak = yard * (0.34 + 0.66 * openTarmac * skyOpen) * uWet;
+    vec3 mulCol = mix(vec3(1.0), vec3(0.42, 0.46, 0.54), soak);
     gl_FragColor = vec4(mulCol, 1.0);
   }
 `;
@@ -221,10 +205,9 @@ const PUDDLE_FRAG = /* glsl */ `
   uniform float uRain;
   uniform float uNight;
   uniform float uMasksLoaded;
-  uniform vec3 uRedNeonPos;
+  uniform vec3 uNeonPos[8];
+  uniform vec4 uNeonCol[8];   // rgb = hue, w = intensity weight
   uniform float uRedFlicker;
-  uniform vec3 uCyanNeonPos;
-  uniform vec3 uAmberNeonPos;
   uniform vec3 uSparkFlashPos;
   uniform float uSparkFlashAmp;
 
@@ -266,7 +249,6 @@ const PUDDLE_FRAG = /* glsl */ `
     return v;
   }
 
-  // Analytical multi-cell expanding concentric raindrop ripples (Sébastien Lagarde technique!)
   vec2 rippleLayer(vec2 uv, float t) {
     vec2 cell = floor(uv);
     vec2 f = fract(uv);
@@ -275,16 +257,15 @@ const PUDDLE_FRAG = /* glsl */ `
       for (int i = -1; i <= 1; i++) {
         vec2 g = vec2(float(i), float(j));
         vec2 rnd = hash22(cell + g);
-        vec2 center = g + 0.18 + 0.64 * rnd;
+        vec2 center = g + 0.16 + 0.68 * rnd;
         vec2 diff = f - center;
         float dist = length(diff);
-        float phase = fract(t * (0.72 + 0.35 * rnd.x) + rnd.y * 7.13);
-        float maxR = 0.68;
+        float phase = fract(t * (0.72 + 0.36 * rnd.x) + rnd.y * 7.13);
+        float maxR = 0.72;
         float ringR = phase * maxR;
         float band = dist - ringR;
-        // Sharp expanding concentric wave packet that decays smoothly as ring widens
-        float env = exp(-band * band * 95.0) * (1.0 - phase) * smoothstep(0.0, 0.08, phase) * smoothstep(maxR, 0.05, dist);
-        float wave = cos(band * 46.0) * env;
+        float env = exp(-band * band * 88.0) * (1.0 - phase) * smoothstep(0.0, 0.08, phase) * smoothstep(maxR, 0.05, dist);
+        float wave = cos(band * 44.0) * env;
         vec2 dir = diff / max(dist, 0.001);
         grad += dir * wave;
       }
@@ -303,86 +284,86 @@ const PUDDLE_FRAG = /* glsl */ `
     return mix(dayC, nightC, uNight);
   }
 
-  // Analytical glossy specular pool reflection streak from a 3D neon sign onto wet concrete
-  vec3 neonReflection(vec3 wPos, vec3 V, vec3 N, vec3 lightPos, vec3 lightCol, float intensity, float rough) {
+  // Tall anisotropic wet-asphalt reflection streak from a glowing 3D neon signboard!
+  vec3 wetNeonStreak(vec3 wPos, vec3 V, vec3 N, vec3 lightPos, vec3 lightCol, float weight, float rough) {
     vec3 L = lightPos - wPos;
     float d = length(L);
-    vec3 Ln = L / max(d, 0.1);
+    vec3 Ln = L / max(d, 0.2);
+    // Anisotropic stretch: wet concrete stretches tall vertical neon tubes into long shimmering bands along view ray!
     vec3 H = normalize(Ln + V);
+    // Slightly flatten H along horizontal cross-axis so reflections elongate naturally toward viewer
     float ndh = max(0.0, dot(N, H));
-    float specPow = mix(90.0, 14.0, rough);
-    float spec = pow(ndh, specPow) * (1.0 / (1.0 + d * d * 0.012));
-    // Vertical streak softness (tall neon tubes stretch vertically along reflected view ray!)
-    return lightCol * spec * intensity;
+    float specSharp = pow(ndh, mix(42.0, 9.0, rough));
+    float specBroad = pow(ndh, mix(10.0, 3.5, rough)) * 0.32;
+    float atten = 1.0 / (1.0 + d * d * 0.0055);
+    return lightCol * (specSharp + specBroad) * atten * weight;
   }
 
   void main() {
-    float wet = max(uRain, uNight * 0.65) * uMasksLoaded;
+    float wet = max(uRain, uNight * 0.85) * uMasksLoaded;
     if (wet < 0.005) discard;
 
     vec4 m = texture2D(uMaskTex, vMaskUv);
     float flatOpen = m.r;
     float skyOpen  = m.b;
     float yard     = m.a;
-    if (flatOpen * yard < 0.04) discard;
+    if (flatOpen * yard < 0.03) discard;
 
-    // Organic rainwater puddle pooling across the open concrete slabs!
-    float nBroad = fbm3(vWorldPos.xz * 0.28 + vec2(4.2, -1.7));
+    // Generous wet rainwater puddles + broad satin-wet glossy concrete sheen across the yard!
+    float nBroad = fbm3(vWorldPos.xz * 0.25 + vec2(4.2, -1.7));
     float nFine  = vnoise(vWorldPos.xz * 1.45);
-    float puddleNoise = nBroad * 0.78 + nFine * 0.22;
-    // Deep mirror puddles in natural lows + glossy damp concrete halos around them
-    float puddleCore = smoothstep(0.36, 0.56, puddleNoise * (0.55 + 0.55 * skyOpen)) * smoothstep(0.18, 0.65, flatOpen);
-    float dampSheen  = smoothstep(0.16, 0.48, puddleNoise) * smoothstep(0.10, 0.50, flatOpen) * 0.42;
+    float puddleNoise = nBroad * 0.76 + nFine * 0.24;
+    float puddleCore = smoothstep(0.28, 0.50, puddleNoise * (0.62 + 0.50 * skyOpen)) * smoothstep(0.14, 0.58, flatOpen);
+    float dampSheen  = smoothstep(0.08, 0.42, flatOpen) * (0.48 + 0.22 * nFine);
     float waterCov   = clamp(max(puddleCore, dampSheen) * yard, 0.0, 1.0);
     if (waterCov < 0.01) discard;
 
-    // 3-layer expanding concentric raindrop ripples (distance-faded so far tarmac never shimmers/aliases!)
     vec3 toCam = cameraPosition - vWorldPos;
     float camDist = length(toCam);
     vec3 V = toCam / max(camDist, 0.01);
-    float rippleFade = smoothstep(24.0, 4.0, camDist) * uRain * puddleCore;
+    float rippleFade = smoothstep(26.0, 3.5, camDist) * uRain * (0.35 + 0.65 * puddleCore);
 
     vec2 rGrad = vec2(0.0);
     if (rippleFade > 0.01) {
       rGrad += rippleLayer(vWorldPos.xz * 1.15, uTime * 1.05);
       rGrad += rippleLayer(vWorldPos.xz * 1.72 + vec2(17.3, -9.1), uTime * 1.28 + 3.1) * 0.72;
-      // Subtle wind micro-ripple shimmer
       rGrad += vec2(
         sin(vWorldPos.x * 7.5 + vWorldPos.z * 4.2 + uTime * 3.8),
         cos(vWorldPos.x * 4.8 - vWorldPos.z * 8.1 + uTime * 3.3)
-      ) * 0.045;
+      ) * 0.05;
     }
 
-    // Damp rough asphalt micro-bump outside mirror puddle cores
-    vec2 roughGrad = vec2(vnoise(vWorldPos.xz * 4.5) - 0.5, vnoise(vWorldPos.xz * 4.5 + 11.7) - 0.5) * (1.0 - puddleCore) * 0.14;
-    vec2 totalGrad = rGrad * (0.19 * rippleFade) + roughGrad;
+    vec2 roughGrad = vec2(vnoise(vWorldPos.xz * 4.2) - 0.5, vnoise(vWorldPos.xz * 4.2 + 11.7) - 0.5) * (1.0 - puddleCore) * 0.18;
+    vec2 totalGrad = rGrad * (0.21 * rippleFade) + roughGrad;
     vec3 N = normalize(vec3(totalGrad.x, 1.0, totalGrad.y));
 
-    // Mirror reflection vector -> world-aligned 360° Cyber-Dock env map!
     vec3 R = reflect(-V, N);
-    R.y = max(0.015, R.y);
-    vec3 envCol = sampleEnv(R);
+    R.y = max(0.012, R.y);
+    vec3 envCol = sampleEnv(R) * mix(1.08, 1.75, uNight);
 
-    // Subtle crisp bright silver-cyan highlight on expanding ripple ring crests
-    float ringGlint = clamp(length(rGrad) * 0.55, 0.0, 0.65) * rippleFade;
-    envCol += mix(vec3(0.55, 0.64, 0.72), vec3(0.28, 0.42, 0.56), uNight) * ringGlint * 0.42;
+    // Shimmering wet highlight on expanding raindrop ripple rings
+    float ringGlint = clamp(length(rGrad) * 0.62, 0.0, 0.75) * rippleFade;
+    envCol += mix(vec3(0.60, 0.70, 0.80), vec3(0.32, 0.52, 0.70), uNight) * ringGlint * 0.52;
 
-    // Live dynamic neon & electric spark reflections dancing in the ripples!
-    float rough = 1.0 - puddleCore * 0.88;
-    float neonBoost = mix(1.0, 2.35, uNight);
-    envCol += neonReflection(vWorldPos, V, N, uRedNeonPos,   vec3(1.0, 0.18, 0.22), 2.8 * uRedFlicker * neonBoost, rough);
-    envCol += neonReflection(vWorldPos, V, N, uCyanNeonPos,  vec3(0.18, 0.88, 1.0), 2.2 * neonBoost, rough);
-    envCol += neonReflection(vWorldPos, V, N, uAmberNeonPos, vec3(1.0, 0.58, 0.16), 1.7 * neonBoost, rough);
+    // Live shimmering specular reflection streaks from ALL 8 real 3D glowing neon signboards!
+    float rough = 1.0 - puddleCore * 0.86;
+    float neonBoost = mix(1.15, 3.2, uNight);
+    for (int i = 0; i < 8; i++) {
+      float w = uNeonCol[i].w;
+      if (w > 0.01) {
+        float fl = (i == 0) ? uRedFlicker : (0.90 + 0.10 * sin(uTime * (2.5 + float(i) * 1.1) + float(i) * 3.7));
+        envCol += wetNeonStreak(vWorldPos, V, N, uNeonPos[i], uNeonCol[i].rgb, w * neonBoost * fl, rough);
+      }
+    }
+    // Live overhead electric wire spark flash mirroring across wet concrete!
     if (uSparkFlashAmp > 0.01) {
-      envCol += neonReflection(vWorldPos, V, N, uSparkFlashPos, vec3(0.55, 0.85, 1.0), 4.5 * uSparkFlashAmp, rough);
+      envCol += wetNeonStreak(vWorldPos, V, N, uSparkFlashPos, vec3(0.55, 0.88, 1.0), 6.2 * uSparkFlashAmp, rough);
     }
 
-    // Physically based Schlick Fresnel: clear dark concrete straight down, liquid mirror at grazing angles!
+    // Physically based Schlick Fresnel: strong mirror sheen at viewing angles across the wet yard
     float ndv = clamp(dot(N, V), 0.0, 1.0);
-    float fresnel = 0.06 + 0.94 * pow(1.0 - ndv, 3.6);
-    float alpha = clamp(waterCov * mix(0.26, 0.92, fresnel) * wet, 0.0, 0.88);
-    // Boost puddle mirror crispness slightly in Blade Runner night so neon reflections really sing!
-    envCol *= mix(0.95, 1.22, uNight);
+    float fresnel = 0.14 + 0.86 * pow(1.0 - ndv, 3.0);
+    float alpha = clamp(waterCov * mix(0.36, 0.94, fresnel) * wet, 0.0, 0.92);
 
     gl_FragColor = vec4(envCol, alpha);
   }
@@ -394,16 +375,15 @@ const PUDDLE_FRAG = /* glsl */ `
 const CABLE_VERT = /* glsl */ `
   attribute vec3 aPointA;
   attribute vec3 aPointB;
-  attribute vec4 aCableParams; // x=sag, y=swayAmp, z=radius, w=seed + (dangle ? 1000 : 0)
+  attribute vec4 aCableParams;
 
   uniform float uTime;
   uniform float uWindBoost;
 
-  varying float vSide; // -1..+1 across ribbon thickness (for wet top-edge sheen)
+  varying float vSide;
   varying vec3 vWorldPos;
 
   void main() {
-    // Base ribbon: position.x in [0, 1] along cable length, position.y in [-1, +1] across radius
     float s = position.x;
     vSide = position.y;
 
@@ -417,7 +397,6 @@ const CABLE_VERT = /* glsl */ `
     vec3 chord = aPointB - aPointA;
     vec3 perp = normalize(vec3(-chord.z, 0.0, chord.x) + vec3(0.0001, 0.0, 0.0));
 
-    // Parabolic catenary sag (0 at anchors, peak at midpoint) OR pendulum whip for snapped dangling wires!
     float sagProfile = mix(4.0 * s * (1.0 - s), s * s, isDangle);
     float gust1 = sin(uTime * (1.65 + 0.35 * fract(seed * 0.37)) + seed * 3.1 + s * 2.2);
     float gust2 = cos(uTime * (3.10 + 0.60 * fract(seed * 0.71)) + seed * 1.7 - s * 3.8) * 0.38;
@@ -425,7 +404,6 @@ const CABLE_VERT = /* glsl */ `
 
     vec3 center = baseP + vec3(0.0, -sag * (1.0 - isDangle) * sagProfile + abs(sway) * 0.14, 0.0) + perp * sway;
 
-    // Approximate tangent along cable to orient ribbon width cleanly toward camera
     float s2 = min(1.0, s + 0.04);
     float sp2 = mix(4.0 * s2 * (1.0 - s2), s2 * s2, isDangle);
     vec3 c2 = mix(aPointA, aPointB, s2) + vec3(0.0, -sag * (1.0 - isDangle) * sp2, 0.0) + perp * (gust1 * swayAmp * sp2);
@@ -433,7 +411,6 @@ const CABLE_VERT = /* glsl */ `
     vec3 toCam = normalize(cameraPosition - center);
     vec3 side = normalize(cross(tang, toCam) + vec3(0.0001, 0.0, 0.0));
 
-    // Distance-aware minimum screen-pixel width prevents sub-pixel shimmering/flicker at distance
     float camD = length(cameraPosition - center);
     float effR = max(radius, camD * 0.0018);
     vec3 wPos = center + side * (position.y * effR);
@@ -448,6 +425,7 @@ const CABLE_FRAG = /* glsl */ `
   uniform float uNight;
   uniform vec3 uRedNeonPos;
   uniform float uRedFlicker;
+  uniform vec3 uCyanNeonPos;
   varying float vSide;
   varying vec3 vWorldPos;
 
@@ -456,15 +434,18 @@ const CABLE_FRAG = /* glsl */ `
     float alpha = smoothstep(0.0, 0.38, edge);
     if (alpha < 0.02) discard;
 
-    // Matte dark rubber-sheathed cable with wet top-edge specular sheen & crimson neon rim!
     vec3 baseCol = mix(vec3(0.07, 0.075, 0.08), vec3(0.02, 0.028, 0.042), uNight);
-    float wetGlint = smoothstep(0.25, 0.85, vSide) * (0.15 + 0.45 * uRain);
-    vec3 skySheen = mix(vec3(0.55, 0.62, 0.68), vec3(0.18, 0.32, 0.44), uNight);
+    float wetGlint = smoothstep(0.22, 0.85, vSide) * (0.20 + 0.55 * uRain);
+    vec3 skySheen = mix(vec3(0.58, 0.66, 0.72), vec3(0.22, 0.38, 0.54), uNight);
     vec3 col = baseCol + skySheen * wetGlint;
 
-    float dn = length(vWorldPos - uRedNeonPos);
-    float redHit = smoothstep(10.0, 2.0, dn) * uRedFlicker * (0.3 + 0.7 * uNight);
-    col += vec3(0.95, 0.18, 0.16) * redHit * (0.22 + 0.45 * wetGlint);
+    float dnR = length(vWorldPos - uRedNeonPos);
+    float redHit = smoothstep(13.0, 2.0, dnR) * uRedFlicker * (0.35 + 0.85 * uNight);
+    col += vec3(1.0, 0.18, 0.22) * redHit * (0.28 + 0.55 * wetGlint);
+
+    float dnC = length(vWorldPos - uCyanNeonPos);
+    float cyanHit = smoothstep(18.0, 3.0, dnC) * (0.25 + 0.75 * uNight);
+    col += vec3(0.18, 0.90, 1.0) * cyanHit * (0.22 + 0.50 * wetGlint);
 
     gl_FragColor = vec4(col, alpha * 0.94);
   }
@@ -474,12 +455,12 @@ const CABLE_FRAG = /* glsl */ `
 // 5. CAMERA-WRAPPED 3D WIND-TILTED RAIN STREAKS SHADER
 // ============================================================================
 const RAIN_VERT = /* glsl */ `
-  attribute vec3 aOffset;   // normalized [0,1]^3 tile coords inside moving camera box
-  attribute vec4 aMeta;     // x=speed, y=length, z=width, w=alphaScale
+  attribute vec3 aOffset;
+  attribute vec4 aMeta;
 
   uniform float uTime;
-  uniform vec3 uBoxSize;    // (26.0, 20.0, 26.0)
-  uniform vec3 uWindVel;    // gentle clockwise/diagonal storm wind drift
+  uniform vec3 uBoxSize;
+  uniform vec3 uWindVel;
   uniform float uRain;
   uniform vec3 uRedNeonPos;
   uniform float uRedFlicker;
@@ -492,20 +473,16 @@ const RAIN_VERT = /* glsl */ `
 
   void main() {
     vUv = uv;
-    // Infinite camera-centered wrapping volume -> zero CPU cost wherever you walk!
     vec3 fallVel = vec3(uWindVel.x, -aMeta.x, uWindVel.z);
     vec3 rawPos = aOffset * uBoxSize + fallVel * uTime;
     vec3 rel = mod(rawPos - cameraPosition + uBoxSize * 0.5, uBoxSize) - uBoxSize * 0.5;
     vec3 wCenter = cameraPosition + rel;
 
-    // Fade streaks very close to lens (< 1.4m) and near box boundary (> 11.5m)
     float dCam = length(rel);
     float nearFade = smoothstep(1.1, 2.6, dCam);
     float farFade  = smoothstep(uBoxSize.x * 0.48, uBoxSize.x * 0.25, dCam);
-    // Keep rain strictly above yard floor (-3.04m)
     float floorFade = smoothstep(-3.2, -2.5, wCenter.y);
 
-    // Velocity-aligned billboard streak
     vec3 fwd = normalize(fallVel);
     vec3 toCam = normalize(cameraPosition - wCenter);
     vec3 side = cross(fwd, toCam);
@@ -515,15 +492,14 @@ const RAIN_VERT = /* glsl */ `
     vec3 wPos = wCenter + side * (position.x * aMeta.z) + fwd * (position.y * aMeta.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
 
-    // Base silvery-blue rain streak catches glowing crimson & cyan backlight near neon signs!
-    vec3 baseCol = mix(vec3(0.76, 0.82, 0.88), vec3(0.36, 0.52, 0.68), uNight);
-    float redHit  = smoothstep(10.5, 2.2, length(wCenter - uRedNeonPos)) * uRedFlicker;
-    float cyanHit = smoothstep(14.0, 3.0, length(wCenter - uCyanNeonPos));
-    baseCol += vec3(1.0, 0.22, 0.24) * redHit  * mix(0.65, 1.35, uNight);
-    baseCol += vec3(0.18, 0.88, 1.0) * cyanHit * mix(0.45, 1.05, uNight);
+    vec3 baseCol = mix(vec3(0.76, 0.82, 0.88), vec3(0.38, 0.56, 0.74), uNight);
+    float redHit  = smoothstep(12.5, 2.0, length(wCenter - uRedNeonPos)) * uRedFlicker;
+    float cyanHit = smoothstep(16.0, 3.0, length(wCenter - uCyanNeonPos));
+    baseCol += vec3(1.0, 0.20, 0.26) * redHit  * mix(0.75, 1.65, uNight);
+    baseCol += vec3(0.18, 0.90, 1.0) * cyanHit * mix(0.55, 1.30, uNight);
 
     vColor = baseCol;
-    vAlpha = aMeta.w * uRain * nearFade * farFade * floorFade * (1.0 + 0.55 * (redHit + cyanHit));
+    vAlpha = aMeta.w * uRain * nearFade * farFade * floorFade * (1.0 + 0.65 * (redHit + cyanHit));
   }
 `;
 
@@ -536,7 +512,6 @@ const RAIN_FRAG = /* glsl */ `
   void main() {
     if (vAlpha < 0.005) discard;
     vec2 p = vUv * 2.0 - 1.0;
-    // Soft tapered motion-blurred raindrop filament (brighter near bottom head, trailing tail above)
     float coreX = exp(-p.x * p.x * 9.5);
     float taperY = smoothstep(-1.0, 0.35, p.y) * smoothstep(1.0, 0.15, p.y);
     float a = coreX * taperY * vAlpha;
@@ -572,12 +547,9 @@ const BEAM_FRAG = /* glsl */ `
 
   void main() {
     if (uIntensity < 0.005) discard;
-    // Soft volumetric edge falloff (fades cleanly at silhouette edges -> ZERO hard cone border!)
-    float fresnel = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.75);
-    // vUv.y = 1 at apex (ship nose), 0 at wide open bottom
-    float lenFade = smoothstep(0.0, 0.55, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
-    // Subtle drifting rainy mist turbulence inside searchlight beam
-    float mist = 0.82 + 0.18 * sin(vUv.y * 18.0 - uTime * 4.5 + vUv.x * 12.56);
+    float fresnel = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.85);
+    float lenFade = smoothstep(0.0, 0.55, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
+    float mist = 0.80 + 0.20 * sin(vUv.y * 18.0 - uTime * 4.5 + vUv.x * 12.56);
     float a = fresnel * lenFade * mist * uIntensity;
     if (a < 0.003) discard;
     gl_FragColor = vec4(uColor * a, a);
@@ -585,38 +557,38 @@ const BEAM_FRAG = /* glsl */ `
 `;
 
 // ============================================================================
-// BUILD SLEEK BRUTALIST BLADE RUNNER SPINNER & CARGO BARGE HULLS (Zero GLBs!)
+// SLEEK AERODYNAMIC NIGHT BLADE RUNNER SPINNER & OFF-WORLD BARGE SILHOUETTES
 // ============================================================================
 function buildSpinnerMesh(isHeavyBarge, beamColorHex) {
   const grp = new THREE.Group();
   const hullMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0x090d14),
+    color: new THREE.Color(0x070b12),
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.78,
     depthTest: true,
     depthWrite: false,
   });
 
-  // Low-profile wedged Blade Runner Spinner / heavy atmospheric freighter body
-  const sx = isHeavyBarge ? 1.55 : 0.72;
-  const sy = isHeavyBarge ? 0.52 : 0.24;
-  const sz = isHeavyBarge ? 3.80 : 1.85;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), hullMat);
-  grp.add(body);
+  // Sleek tapered aerodynamic dart/wedge fuselage (not clunky boxes!)
+  const sx = isHeavyBarge ? 1.35 : 0.52;
+  const sy = isHeavyBarge ? 0.34 : 0.14;
+  const sz = isHeavyBarge ? 4.40 : 2.10;
 
-  // Twin side VTOL thruster nacelles
-  const nacGeo = new THREE.BoxGeometry(sx * 0.36, sy * 0.78, sz * 0.64);
-  const nacL = new THREE.Mesh(nacGeo, hullMat);
-  nacL.position.set(-sx * 0.64, -sy * 0.10, sz * 0.06);
-  const nacR = new THREE.Mesh(nacGeo, hullMat);
-  nacR.position.set( sx * 0.64, -sy * 0.10, sz * 0.06);
-  grp.add(nacL, nacR);
+  const hullGeo = new THREE.ConeGeometry(sx * 0.72, sz, 6);
+  hullGeo.rotateX(-Math.PI / 2); // point nose forward along -Z
+  hullGeo.scale(1.0, sy / (sx * 0.72), 1.0);
+  grp.add(new THREE.Mesh(hullGeo, hullMat));
 
-  // Volumetric searchlight cone pointing downward & slightly forward through rainy fog
-  const beamLen = isHeavyBarge ? 22.0 : 14.5;
-  const beamRad = isHeavyBarge ? 4.2 : 2.3;
+  // Swept thin rear stabilizer wings
+  const wingGeo = new THREE.BoxGeometry(sx * 2.1, sy * 0.32, sz * 0.28);
+  const wing = new THREE.Mesh(wingGeo, hullMat);
+  wing.position.set(0, -sy * 0.1, sz * 0.26);
+  grp.add(wing);
+
+  // Volumetric sweeping searchlight cone cutting through misty night rain
+  const beamLen = isHeavyBarge ? 32.0 : 22.0;
+  const beamRad = isHeavyBarge ? 5.6 : 3.2;
   const coneGeo = new THREE.ConeGeometry(beamRad, beamLen, 20, 1, true);
-  // Shift apex to origin (0,0,0), opening downward along -Y
   coneGeo.translate(0, -beamLen * 0.5, 0);
   const beamUniforms = {
     uColor: { value: new THREE.Color(beamColorHex) },
@@ -634,8 +606,8 @@ function buildSpinnerMesh(isHeavyBarge, beamColorHex) {
     side: THREE.DoubleSide,
   });
   const beam = new THREE.Mesh(coneGeo, beamMat);
-  beam.position.set(0, -sy * 0.45, -sz * 0.32);
-  beam.rotation.x = -0.34; // angled slightly forward
+  beam.position.set(0, -sy * 0.35, -sz * 0.25);
+  beam.rotation.x = -0.36;
   grp.add(beam);
 
   grp.traverse((obj) => {
@@ -648,25 +620,101 @@ function buildSpinnerMesh(isHeavyBarge, beamColorHex) {
   return { group: grp, hullMat, beam, beamUniforms, sx, sy, sz, isHeavyBarge };
 }
 
+function buildNeonSplatMesh(arrayBuffer) {
+  const dv = new DataView(arrayBuffer);
+  const count = dv.getUint32(0, true);
+  const posArr = new Float32Array(count * 3);
+  const colArr = new Float32Array(count * 3);
+  const radArr = new Float32Array(count);
+
+  let off = 4;
+  for (let i = 0; i < count; i++) {
+    posArr[i * 3]     = dv.getFloat32(off, true);
+    posArr[i * 3 + 1] = dv.getFloat32(off + 4, true);
+    posArr[i * 3 + 2] = dv.getFloat32(off + 8, true);
+    colArr[i * 3]     = dv.getUint8(off + 12) / 255.0;
+    colArr[i * 3 + 1] = dv.getUint8(off + 13) / 255.0;
+    colArr[i * 3 + 2] = dv.getUint8(off + 14) / 255.0;
+    radArr[i]         = (dv.getUint8(off + 15) / 255.0) * 0.80;
+    off += 16;
+  }
+
+  const baseQuad = new THREE.PlaneGeometry(2, 2);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = baseQuad.index;
+  geo.attributes.position = baseQuad.attributes.position;
+  geo.attributes.uv = baseQuad.attributes.uv;
+  geo.setAttribute("aPos", new THREE.InstancedBufferAttribute(posArr, 3));
+  geo.setAttribute("aCol", new THREE.InstancedBufferAttribute(colArr, 3));
+  geo.setAttribute("aRad", new THREE.InstancedBufferAttribute(radArr, 1));
+  geo.instanceCount = count;
+
+  const uniforms = {
+    uGlowScale: { value: 2.35 },
+    uIntensity: { value: 0.0 },
+    uTime:      { value: 0.0 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: NEON_SPLAT_VERT,
+    fragmentShader: NEON_SPLAT_FRAG,
+    uniforms,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 11; // Renders right after Night darken & rain, making EVERY real signboard blaze!
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  return { mesh, uniforms, count };
+}
+
 export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null } = {}) {
   const floorY = Number.isFinite(fxConfig?.floor_y) ? fxConfig.floor_y : -3.044;
   const extent = Number.isFinite(fxConfig?.puddle_extent) ? fxConfig.puddle_extent : 24.0;
   const emitters = Array.isArray(fxConfig?.emitters) ? fxConfig.emitters : [];
   const cablesCfg = Array.isArray(fxConfig?.cables) ? fxConfig.cables : [];
   const dripsCfg = Array.isArray(fxConfig?.drips) ? fxConfig.drips : [];
+  const neonLightsCfg = Array.isArray(fxConfig?.neon_lights) ? fxConfig.neon_lights : [];
   const resolvedBase = baseDir || (typeof location !== "undefined" ? new URL("./models/", location.href).href : "http://localhost/models/");
 
   const findPos = (id, fallback) => {
     const e = emitters.find((x) => x.id === id);
     return new THREE.Vector3(...(e ? e.pos : fallback));
   };
-  const redNeonPos   = findPos("neon_right_red",  [12.038, 2.513, 3.817]);
-  const cyanNeonPos  = findPos("neon_left_cyan",  [-15.82, 19.404, 10.042]);
-  const amberNeonPos = findPos("neon_left_amber", [-30.407, 17.926, -14.564]);
+  const redNeonPos  = findPos("neon_right_red", [12.038, 2.513, 3.817]);
+  const cyanNeonPos = findPos("neon_left_cyan", [-15.82, 19.404, 10.042]);
+
+  // Pack top 8 real 3D neon signboard reflection sources into puddle shader uniform arrays!
+  const uNeonPosArr = [];
+  const uNeonColArr = [];
+  const fallbackLights = [
+    { pos: [13.11, 5.07, 4.05],    color: [1.0, 0.30, 0.38], weight: 2.0 },
+    { pos: [20.26, 1.65, -13.5],   color: [1.0, 0.32, 0.30], weight: 1.7 },
+    { pos: [-16.57, 19.23, 9.47],  color: [0.35, 0.90, 1.0], weight: 1.5 },
+    { pos: [-19.13, 8.53, 7.79],   color: [0.28, 0.96, 1.0], weight: 1.2 },
+    { pos: [22.72, 7.81, -1.67],   color: [1.0, 0.45, 0.55], weight: 1.4 },
+    { pos: [-30.5, 15.49, -15.65], color: [1.0, 0.62, 0.22], weight: 1.0 },
+    { pos: [7.62, -1.66, -7.74],   color: [1.0, 0.78, 0.14], weight: 1.1 },
+    { pos: [-0.56, -1.46, 8.5],    color: [1.0, 0.65, 0.12], weight: 1.1 },
+  ];
+  const srcLights = neonLightsCfg.length ? neonLightsCfg : fallbackLights;
+  for (let i = 0; i < 8; i++) {
+    const src = srcLights[i];
+    if (src) {
+      uNeonPosArr.push(new THREE.Vector3(...src.pos));
+      uNeonColArr.push(new THREE.Vector4(src.color[0], src.color[1], src.color[2], src.weight ?? 1.0));
+    } else {
+      uNeonPosArr.push(new THREE.Vector3(0, 10, 0));
+      uNeonColArr.push(new THREE.Vector4(0, 0, 0, 0));
+    }
+  }
 
   const root = new THREE.Group();
 
-  // Load baked puddle/height mask + world-aligned day/night reflection maps
+  // Load baked puddle/height mask + day/night reflection maps + extracted 3D neon signboards
   const hasLoader = typeof Image !== "undefined" && typeof THREE.TextureLoader === "function";
   const loader = hasLoader ? new THREE.TextureLoader() : null;
   const dummyTex = new THREE.DataTexture(new Uint8Array([0, 128, 255, 0]), 1, 1);
@@ -679,35 +727,26 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
 
   const maskTex     = loader ? loadRawTexture(loader, new URL("cyber_dock_rain_mask.webp?v=1", resolvedBase).href, onAsset) : dummyTex;
   const envDayTex   = loader ? loadRawTexture(loader, new URL("cyber_dock_env.webp?v=1", resolvedBase).href, onAsset, { wrapRepeat: true }) : dummyTex;
-  const envNightTex = loader ? loadRawTexture(loader, new URL("cyber_dock_env_night.webp?v=1", resolvedBase).href, onAsset, { wrapRepeat: true }) : dummyTex;
+  const envNightTex = loader ? loadRawTexture(loader, new URL("cyber_dock_env_night.webp?v=2", resolvedBase).href, onAsset, { wrapRepeat: true }) : dummyTex;
 
-  // --- A. Night Storm Sky Dome (renderOrder 2 — depth-masked strictly behind skyscrapers!) ---
-  const nightSkyUniforms = {
-    uTime:  { value: 0 },
-    uNight: { value: 0 },
-    uRain:  { value: 0 },
-  };
-  const nightSkyMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(260, 42, 22),
-    new THREE.ShaderMaterial({
-      vertexShader: NIGHT_SKY_VERT,
-      fragmentShader: NIGHT_SKY_FRAG,
-      uniforms: nightSkyUniforms,
-      transparent: true,
-      depthTest: true,
-      depthWrite: false,
-      side: THREE.BackSide,
-    })
-  );
-  nightSkyMesh.renderOrder = 2;
-  nightSkyMesh.frustumCulled = false;
-  nightSkyMesh.visible = false;
-  root.add(nightSkyMesh);
+  // Asynchronously load the 12,979 extracted real 3D neon signboard splats (cyber_dock_neon.bin, 203 KB!)
+  let neonSplats = null;
+  if (typeof fetch === "function" && hasLoader) {
+    fetch(new URL("cyber_dock_neon.bin?v=1", resolvedBase).href)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => {
+        if (!ab || ab.byteLength < 20) return;
+        neonSplats = buildNeonSplatMesh(ab);
+        root.add(neonSplats.mesh);
+      })
+      .catch(() => {});
+  }
 
-  // --- B. Fullscreen Multiply Atmosphere Relight Pass (renderOrder 3 — before glowing FX!) ---
+  // --- A. Silky-Smooth Fullscreen Multiply Atmosphere Relight (renderOrder 3 — ZERO sky patches!) ---
   const gradeUniforms = {
     uRain:     { value: 0 },
     uNight:    { value: 0 },
+    uTime:     { value: 0 },
     uInvProj:  { value: new THREE.Matrix4() },
     uCamWorld: { value: new THREE.Matrix4() },
   };
@@ -731,7 +770,7 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
   gradeMesh.visible = false;
   root.add(gradeMesh);
 
-  // --- C. Terrain-Hugging Wet Concrete Darken + Mirror Puddle Reflection Meshes (renderOrder 4 & 5) ---
+  // --- B. Terrain-Hugging Wet Concrete Darken + High-Reflection Rippling Puddles (renderOrder 4 & 5) ---
   const groundSegs = isMobile ? 56 : 84;
   const groundGeo = new THREE.PlaneGeometry(extent * 2, extent * 2, groundSegs, groundSegs);
   groundGeo.rotateX(-Math.PI / 2);
@@ -775,10 +814,9 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
     uRain:          { value: 0 },
     uNight:         { value: 0 },
     uMasksLoaded:   { value: 0 },
-    uRedNeonPos:    { value: redNeonPos },
+    uNeonPos:       { value: uNeonPosArr },
+    uNeonCol:       { value: uNeonColArr },
     uRedFlicker:    { value: 1.0 },
-    uCyanNeonPos:   { value: cyanNeonPos },
-    uAmberNeonPos:  { value: amberNeonPos },
     uSparkFlashPos: { value: new THREE.Vector3(10, 2, 5) },
     uSparkFlashAmp: { value: 0.0 },
   };
@@ -799,10 +837,10 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
   puddleMesh.visible = false;
   root.add(puddleMesh);
 
-  // --- D. 11 Raycast-Verified Wind-Swaying Hanging Power Cables (renderOrder 9) ---
+  // --- C. 11 Raycast-Verified Wind-Swaying Hanging Power Cables (renderOrder 9) ---
   const segs = 22;
   const cableStripGeo = new THREE.PlaneGeometry(1, 2, segs, 1);
-  cableStripGeo.translate(0.5, 0, 0); // x in [0, 1], y in [-1, +1]
+  cableStripGeo.translate(0.5, 0, 0);
   const cableInstGeo = new THREE.InstancedBufferGeometry();
   cableInstGeo.index = cableStripGeo.index;
   cableInstGeo.attributes.position = cableStripGeo.attributes.position;
@@ -826,12 +864,13 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
   cableInstGeo.instanceCount = cablesCfg.length;
 
   const cableUniforms = {
-    uTime:       { value: 0 },
-    uWindBoost:  { value: 0.45 },
-    uRain:       { value: 0 },
-    uNight:      { value: 0 },
-    uRedNeonPos: { value: redNeonPos },
-    uRedFlicker: { value: 1.0 },
+    uTime:        { value: 0 },
+    uWindBoost:   { value: 0.45 },
+    uRain:        { value: 0 },
+    uNight:       { value: 0 },
+    uRedNeonPos:  { value: redNeonPos },
+    uRedFlicker:  { value: 1.0 },
+    uCyanNeonPos: { value: cyanNeonPos },
   };
   const cableMesh = new THREE.Mesh(
     cableInstGeo,
@@ -850,18 +889,14 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
   cableMesh.visible = false;
   root.add(cableMesh);
 
-  // --- E. 6 Patrolling Blade Runner Spinners & Heavy Off-World Cargo Barges (renderOrder 7) ---
+  // --- D. 6 Sleek Patrolling Night Blade Runner Spinners & Off-World Barges (renderOrder 7) ---
   const shipSpecs = [
-    // Hero Police Spinner patrolling wide elliptical skyline loop with sweeping cyan-white searchlight!
-    { rX: 34, rZ: 30, yBase: 19.5, yBob: 2.2, spd: 0.095,  phase: 0.4, heavy: false, beamCol: 0x9de8ff, hasBeam: true,  sweepSpd: 0.72 },
-    // Second Spinner weaving lower between far towers with warm amber-gold searchlight!
-    { rX: 44, rZ: 38, yBase: 25.0, yBob: 3.1, spd: -0.072, phase: 2.3, heavy: false, beamCol: 0xffc67a, hasBeam: true,  sweepSpd: 0.58 },
-    // Slow brooding heavy Off-World atmospheric cargo barge gliding high overhead with wide pale searchlight!
-    { rX: 50, rZ: 46, yBase: 35.0, yBob: 1.4, spd: 0.042,  phase: 4.1, heavy: true,  beamCol: 0xbfe2ff, hasBeam: true,  sweepSpd: 0.32 },
-    // Fast distant high-altitude skyline traffic cruisers (subtle glowing lights cutting through the rain fog!)
-    { rX: 58, rZ: 54, yBase: 28.0, yBob: 2.0, spd: 0.135,  phase: 1.1, heavy: false, beamCol: 0x8ad8ff, hasBeam: false, sweepSpd: 0.5 },
-    { rX: 62, rZ: 48, yBase: 39.0, yBob: 1.8, spd: -0.115, phase: 5.2, heavy: false, beamCol: 0xffa080, hasBeam: false, sweepSpd: 0.5 },
-    { rX: 38, rZ: 42, yBase: 31.5, yBob: 2.5, spd: 0.082,  phase: 3.4, heavy: false, beamCol: 0x9ae6ff, hasBeam: false, sweepSpd: 0.5 },
+    { rX: 38, rZ: 34, yBase: 20.5, yBob: 2.2, spd: 0.095,  phase: 0.4, heavy: false, beamCol: 0x9de8ff, hasBeam: true,  sweepSpd: 0.72 },
+    { rX: 48, rZ: 42, yBase: 26.5, yBob: 3.1, spd: -0.072, phase: 2.3, heavy: false, beamCol: 0xffc478, hasBeam: true,  sweepSpd: 0.58 },
+    { rX: 54, rZ: 50, yBase: 36.5, yBob: 1.4, spd: 0.042,  phase: 4.1, heavy: true,  beamCol: 0xbfe2ff, hasBeam: true,  sweepSpd: 0.32 },
+    { rX: 62, rZ: 58, yBase: 29.0, yBob: 2.0, spd: 0.135,  phase: 1.1, heavy: false, beamCol: 0x8ad8ff, hasBeam: false, sweepSpd: 0.5 },
+    { rX: 66, rZ: 52, yBase: 40.0, yBob: 1.8, spd: -0.115, phase: 5.2, heavy: false, beamCol: 0xff9a7a, hasBeam: false, sweepSpd: 0.5 },
+    { rX: 44, rZ: 46, yBase: 32.5, yBob: 2.5, spd: 0.082,  phase: 3.4, heavy: false, beamCol: 0x9ae6ff, hasBeam: false, sweepSpd: 0.5 },
   ];
   const shipsGroup = new THREE.Group();
   const ships = shipSpecs.map((sp, i) => {
@@ -872,7 +907,7 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
   shipsGroup.visible = false;
   root.add(shipsGroup);
 
-  // --- F. Infinite Camera-Wrapped 3D Wind-Tilted Rain Streaks (renderOrder 10) ---
+  // --- E. Infinite Camera-Wrapped 3D Wind-Tilted Rain Streaks (renderOrder 10) ---
   const rainCount = isMobile ? 480 : 880;
   const rainPlane = new THREE.PlaneGeometry(2, 2);
   const rainGeo = new THREE.InstancedBufferGeometry();
@@ -887,10 +922,10 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
     rOff[i * 3]     = hash1(s);
     rOff[i * 3 + 1] = hash1(s + 1.3);
     rOff[i * 3 + 2] = hash1(s + 2.7);
-    rMet[i * 4]     = 14.0 + hash1(s + 4.1) * 8.0;     // fall speed m/s
-    rMet[i * 4 + 1] = 0.28 + hash1(s + 5.9) * 0.34;    // streak length m
-    rMet[i * 4 + 2] = 0.008 + hash1(s + 7.3) * 0.009;  // thin crisp streak width m
-    rMet[i * 4 + 3] = 0.20 + hash1(s + 9.1) * 0.28;    // delicate subtle opacity
+    rMet[i * 4]     = 14.0 + hash1(s + 4.1) * 8.0;
+    rMet[i * 4 + 1] = 0.28 + hash1(s + 5.9) * 0.34;
+    rMet[i * 4 + 2] = 0.008 + hash1(s + 7.3) * 0.009;
+    rMet[i * 4 + 3] = 0.20 + hash1(s + 9.1) * 0.28;
   }
   rainGeo.setAttribute("aOffset", new THREE.InstancedBufferAttribute(rOff, 3));
   rainGeo.setAttribute("aMeta", new THREE.InstancedBufferAttribute(rMet, 4));
@@ -924,7 +959,7 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
   rainMesh.visible = false;
   root.add(rainMesh);
 
-  // --- G. Viaduct Overhead Pipe Drips + Concrete Micro-Splash Particles (fed into shared additive pass!) ---
+  // --- F. Viaduct Overhead Pipe Drips + Concrete Micro-Splashes ---
   const dripParticles = dripsCfg.map((d, i) => ({
     origin: d.pos,
     phase: hash1(i * 19.7 + 2.3),
@@ -946,36 +981,42 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
 
   let sparkFlashAmp = 0;
   const sparkFlashPos = new THREE.Vector3(10, 2, 5);
-  const closestShipPos = new THREE.Vector3(34, 20, 0);
+  const closestShipPos = new THREE.Vector3(38, 20, 0);
 
   function notifySparkFlash(pos, intensity = 1.0) {
     sparkFlashPos.set(pos[0], pos[1], pos[2]);
-    sparkFlashAmp = Math.max(sparkFlashAmp, Math.min(1.4, intensity));
+    sparkFlashAmp = Math.max(sparkFlashAmp, Math.min(1.5, intensity));
   }
 
   function update(dt, t, camera, { rain, night, redFlicker, pushGlow }) {
     if (assetsReady && assetsFade < 1.0) assetsFade = Math.min(1.0, assetsFade + dt * 2.5);
-    sparkFlashAmp = Math.max(0, sparkFlashAmp - dt * 4.8);
+    sparkFlashAmp = Math.max(0, sparkFlashAmp - dt * 4.5);
 
-    // 1. Night storm sky dome + atmosphere multiply grade
-    const skyVis = night > 0.005 || rain > 0.005;
-    nightSkyMesh.visible = skyVis;
-    nightSkyUniforms.uTime.value = t;
-    nightSkyUniforms.uNight.value = night;
-    nightSkyUniforms.uRain.value = rain;
-
+    // 1. Silky-smooth multiply atmosphere relight (ZERO blocky sky squares!)
     const gradeVis = rain > 0.005 || night > 0.005;
     gradeMesh.visible = gradeVis;
     if (gradeVis && camera) {
       camera.updateMatrixWorld();
       gradeUniforms.uRain.value = rain;
       gradeUniforms.uNight.value = night;
+      gradeUniforms.uTime.value = t;
       gradeUniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
       gradeUniforms.uCamWorld.value.copy(camera.matrixWorld);
     }
 
-    // 2. Wet concrete darkening & reflective rippling puddles
-    const wetStrength = Math.max(rain, night * 0.65);
+    // 2. Real 3D glowing neon signboards extracted directly from the 6M splat!
+    if (neonSplats) {
+      const neonVis = Math.max(night, rain * 0.34);
+      neonSplats.mesh.visible = neonVis > 0.01;
+      if (neonSplats.mesh.visible) {
+        neonSplats.uniforms.uTime.value = t;
+        neonSplats.uniforms.uIntensity.value = mixNum(rain * 0.42, 1.48, night);
+        neonSplats.uniforms.uGlowScale.value = mixNum(1.75, 2.55, night);
+      }
+    }
+
+    // 3. Wet concrete darkening & blazing neon-reflective rippling puddles
+    const wetStrength = Math.max(rain, night * 0.85);
     const wetVis = wetStrength > 0.005 && assetsFade > 0.005;
     wetDarkenMesh.visible = wetVis;
     puddleMesh.visible = wetVis;
@@ -990,7 +1031,7 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
       puddleUniforms.uSparkFlashAmp.value = sparkFlashAmp;
     }
 
-    // 3. Swaying hanging cables (visible in Rain & Night Blade Runner; stronger whip in rain/storm!)
+    // 4. Swaying hanging cables
     const cableVis = (rain > 0.02 || night > 0.02) && cablesCfg.length > 0;
     cableMesh.visible = cableVis;
     if (cableVis) {
@@ -1001,9 +1042,9 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
       cableUniforms.uRedFlicker.value = redFlicker;
     }
 
-    // 4. Distant Patrolling Blade Runner Spinners & Volumetric Searchlights!
-    // Visible in Night Blade Runner (full dramatic searchlights!) and subtle misty silhouettes in Day Rain
-    const shipVis = Math.max(night, rain * 0.65);
+    // 5. Sleek Patrolling Night Blade Runner Spinners & Volumetric Searchlights!
+    // Shown in Night Blade Runner mode (sleek silhouette + dramatic sweeping cones in the misty night skyline)
+    const shipVis = night;
     shipsGroup.visible = shipVis > 0.02;
     let bestShipD2 = 1e9;
     const camP = camera ? camera.position : null;
@@ -1021,44 +1062,38 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
         s.worldPos.set(x, y, z);
         s.fwd.set(vx, vy, vz).normalize();
         s.group.position.copy(s.worldPos);
-        // Face direction of flight (-Z forward in local box space) with subtle banking roll
         const yaw = Math.atan2(-s.fwd.x, -s.fwd.z);
-        s.group.rotation.set(0.04 * Math.sin(t * 0.7 + i), yaw, (s.spd > 0 ? 0.14 : -0.14));
-        s.hullMat.opacity = 0.88 * smoothstep(0.02, 0.25, shipVis);
+        s.group.rotation.set(0.04 * Math.sin(t * 0.7 + i), yaw, (s.spd > 0 ? 0.16 : -0.16));
+        s.hullMat.opacity = 0.72 * smoothstep(0.02, 0.30, shipVis);
 
         if (s.hasBeam) {
           s.beam.visible = true;
           s.beamUniforms.uTime.value = t;
-          // Volumetric searchlight sweeps dramatically in Night Blade Runner, soft haze shaft in Day Rain!
-          s.beamUniforms.uIntensity.value = mixNum(0.055 * rain, 0.22, night) * (0.85 + 0.15 * Math.sin(t * 2.1 + i));
-          s.beam.rotation.z = Math.sin(t * s.sweepSpd + i * 2.1) * 0.42;
-          s.beam.rotation.x = -0.32 + Math.cos(t * s.sweepSpd * 0.7 + i) * 0.20;
+          s.beamUniforms.uIntensity.value = 0.26 * shipVis * (0.86 + 0.14 * Math.sin(t * 2.1 + i));
+          s.beam.rotation.z = Math.sin(t * s.sweepSpd + i * 2.1) * 0.46;
+          s.beam.rotation.x = -0.34 + Math.cos(t * s.sweepSpd * 0.7 + i) * 0.22;
         } else {
           s.beam.visible = false;
         }
 
-        // Push glowing ship navigation strobes, twin crimson tail thrusters & nose headlights into shared additive pass!
         if (pushGlow) {
           const rightX = -s.fwd.z, rightZ = s.fwd.x;
-          const tailX = x - s.fwd.x * s.sz * 0.56;
+          const tailX = x - s.fwd.x * s.sz * 0.52;
           const tailY = y - s.sy * 0.08;
-          const tailZ = z - s.fwd.z * s.sz * 0.56;
-          const noseX = x + s.fwd.x * s.sz * 0.54;
+          const tailZ = z - s.fwd.z * s.sz * 0.52;
+          const noseX = x + s.fwd.x * s.sz * 0.52;
           const noseY = y - s.sy * 0.05;
-          const noseZ = z + s.fwd.z * s.sz * 0.54;
+          const noseZ = z + s.fwd.z * s.sz * 0.52;
 
-          const glowBoost = mixNum(0.55, 1.15, night) * smoothstep(0.02, 0.25, shipVis);
-          // Warm amber-red twin thruster exhausts
-          const thrSz = s.heavy ? 1.45 : 0.85;
-          pushGlow(tailX + rightX * s.sx * 0.5, tailY, tailZ + rightZ * s.sx * 0.5, 0, 0, 0, thrSz, thrSz, 0.82 * glowBoost, 1.0, 0.34, 0.14, 1.0);
-          pushGlow(tailX - rightX * s.sx * 0.5, tailY, tailZ - rightZ * s.sx * 0.5, 0, 0, 0, thrSz, thrSz, 0.82 * glowBoost, 1.0, 0.34, 0.14, 1.0);
-          // Cool white-cyan nose headlights
-          const headSz = s.heavy ? 1.85 : 1.05;
-          pushGlow(noseX, noseY, noseZ, 0, 0, 0, headSz, headSz, 0.88 * glowBoost, 0.78, 0.94, 1.0, 1.0);
-          // Alternating wingtip aviation anti-collision strobe
+          const glowBoost = 1.25 * smoothstep(0.02, 0.30, shipVis);
+          const thrSz = s.heavy ? 1.55 : 0.90;
+          pushGlow(tailX + rightX * s.sx * 0.45, tailY, tailZ + rightZ * s.sx * 0.45, 0, 0, 0, thrSz, thrSz, 0.88 * glowBoost, 1.0, 0.30, 0.12, 1.0);
+          pushGlow(tailX - rightX * s.sx * 0.45, tailY, tailZ - rightZ * s.sx * 0.45, 0, 0, 0, thrSz, thrSz, 0.88 * glowBoost, 1.0, 0.30, 0.12, 1.0);
+          const headSz = s.heavy ? 2.10 : 1.15;
+          pushGlow(noseX, noseY, noseZ, 0, 0, 0, headSz, headSz, 0.92 * glowBoost, 0.76, 0.95, 1.0, 1.0);
           const strobe = ((t * 1.15 + i * 0.31) % 1.0) < 0.14 ? 1.0 : 0.08;
-          pushGlow(x + rightX * s.sx * 0.9, y + s.sy * 0.35, z + rightZ * s.sx * 0.9, 0, 0, 0, 0.72, 0.72, 0.90 * strobe * glowBoost, 1.0, 0.14, 0.10, 1.0);
-          pushGlow(x - rightX * s.sx * 0.9, y + s.sy * 0.35, z - rightZ * s.sx * 0.9, 0, 0, 0, 0.65, 0.65, 0.75 * strobe * glowBoost, 0.18, 0.92, 1.0, 1.0);
+          pushGlow(x + rightX * s.sx * 0.95, y + s.sy * 0.25, z + rightZ * s.sx * 0.95, 0, 0, 0, 0.78, 0.78, 0.92 * strobe * glowBoost, 1.0, 0.12, 0.10, 1.0);
+          pushGlow(x - rightX * s.sx * 0.95, y + s.sy * 0.25, z - rightZ * s.sx * 0.95, 0, 0, 0, 0.70, 0.70, 0.78 * strobe * glowBoost, 0.16, 0.94, 1.0, 1.0);
         }
 
         if (camP) {
@@ -1072,7 +1107,7 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
       }
     }
 
-    // 5. Camera-wrapped 3D Wind-Tilted Rain Streaks
+    // 6. Camera-wrapped 3D Wind-Tilted Rain Streaks
     rainMesh.visible = rain > 0.01;
     if (rainMesh.visible) {
       rainUniforms.uTime.value = t;
@@ -1081,12 +1116,11 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
       rainUniforms.uRedFlicker.value = redFlicker;
     }
 
-    // 6. Viaduct Overhead Pipe Drips + Concrete Micro-Splashes (shared additive glow pass!)
+    // 7. Viaduct Pipe Drips + Concrete Micro-Splashes
     if (rain > 0.02 && pushGlow) {
-      const rTintR = mixNum(0.75, 0.42, night);
-      const rTintG = mixNum(0.82, 0.62, night);
-      const rTintB = mixNum(0.88, 0.80, night);
-      // Falling water drops dripping off viaduct pipes
+      const rTintR = mixNum(0.75, 0.44, night);
+      const rTintG = mixNum(0.82, 0.65, night);
+      const rTintB = mixNum(0.88, 0.84, night);
       for (let i = 0; i < dripParticles.length; i++) {
         const dp = dripParticles[i];
         const u = ((t / dp.period) + dp.phase) % 1.0;
@@ -1095,21 +1129,19 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
         const y = oy - 0.5 * 9.8 * dropT * dropT;
         if (y > floorY + 0.05) {
           const vy = -9.8 * dropT;
-          pushGlow(ox, y, oz, 0, vy, 0, 0.022, 0.16 + Math.abs(vy) * 0.022, 0.52 * rain, rTintR, rTintG, rTintB, 0.0);
+          pushGlow(ox, y, oz, 0, vy, 0, 0.022, 0.16 + Math.abs(vy) * 0.022, 0.54 * rain, rTintR, rTintG, rTintB, 0.0);
         } else if (u < 0.85) {
-          // Small splash pop right where the viaduct drip hits the concrete!
-          const spA = Math.max(0, 1.0 - Math.abs(floorY - y) * 1.6) * 0.45 * rain;
-          pushGlow(ox, floorY + 0.06, oz, 0, 0, 0, 0.22, 0.12, spA, rTintR, rTintG, rTintB, 1.0);
+          const spA = Math.max(0, 1.0 - Math.abs(floorY - y) * 1.6) * 0.48 * rain;
+          pushGlow(ox, floorY + 0.06, oz, 0, 0, 0, 0.24, 0.13, spA, rTintR, rTintG, rTintB, 1.0);
         }
       }
-      // Concrete raindrop micro-splashes popping around the open yard
       for (let i = 0; i < splashes.length; i++) {
         const sp = splashes[i];
         const u = ((t / sp.period) + sp.phase) % 1.0;
         if (u > 0.28) continue;
         const k = u / 0.28;
-        const a = Math.sin(k * Math.PI) * 0.34 * rain;
-        const sz = 0.06 + k * 0.14;
+        const a = Math.sin(k * Math.PI) * 0.36 * rain;
+        const sz = 0.06 + k * 0.15;
         pushGlow(sp.x, floorY + 0.04 + k * 0.05, sp.z, 0, 0, 0, sz, sz * 0.55, a, rTintR, rTintG, rTintB, 1.0);
       }
     }
@@ -1123,6 +1155,7 @@ export function createBladeRunnerFX(fxConfig, { isMobile = false, baseDir = null
     get shipCount() { return ships.length; },
     get cableCount() { return cablesCfg.length; },
     get rainCount() { return rainCount; },
+    get neonSplatCount() { return neonSplats ? neonSplats.count : 0; },
   };
 }
 
