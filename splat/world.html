@@ -152,7 +152,7 @@
   <script type="module">
     import * as THREE from "three";
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=5.0";
+    import { createCyberDockFX } from "./fx-engine.js?v=5.1";
     import { createSpatialAudio } from "./audio-engine.js?v=2.0";
 
     const $ = (id) => document.getElementById(id);
@@ -174,9 +174,22 @@
     scene.add(rig);
     window.splatkit = { THREE, scene, rig, camera, controls, meshes: [] };
 
+    // Reusable offscreen scene target for 2-pass Real-World SSR Water Reflections (ONLY active when Rain is ON!)
+    const sceneRT = new THREE.WebGLRenderTarget(1, 1, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    sceneRT.texture.colorSpace = THREE.NoColorSpace;
+
     function resize() {
       const r = canvas.getBoundingClientRect();
       renderer.setSize(r.width, r.height, false);
+      const dpr = renderer.getPixelRatio();
+      sceneRT.setSize(Math.max(1, Math.floor(r.width * dpr)), Math.max(1, Math.floor(r.height * dpr)));
       camera.aspect = r.width / Math.max(1, r.height);
       camera.updateProjectionMatrix();
     }
@@ -241,7 +254,17 @@
           });
         }
       }
-      renderer.render(scene, camera);
+      if (fxEngine && fxEngine.usesPostPass) {
+        // Pass 1: Render 6M splats + 3D fluid smoke + sparks + cables ONCE into sceneRT
+        renderer.setRenderTarget(sceneRT);
+        renderer.render(scene, camera);
+        // Pass 2: Blit with wet-porosity grade + real-world SSR reflective water + rain (zero Spark cost!)
+        renderer.setRenderTarget(null);
+        fxEngine.renderWeatherPass(renderer, camera, sceneRT.texture);
+      } else {
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+      }
     });
 
     // Load world metadata and progressively stream ALL 6 full-SH3 SPZ v3 chunks (5.998M splats)

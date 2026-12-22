@@ -13,7 +13,7 @@
 //  12: Additive wire sparks, arcs, neon halos, rain splashes, viaduct drips, beacons & dust motes
 
 import * as THREE from "three";
-import { createWeatherFX } from "./fx-weather.js?v=1.0";
+import { createWeatherFX } from "./fx-weather.js?v=2.0";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -349,7 +349,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     root.add(buildDepthOccluderMesh(depthBuffer));
   }
 
-  const weather = createWeatherFX(fxConfig, { isMobile, baseDir: resolvedBase });
+  const weather = createWeatherFX(fxConfig, { isMobile, depthBuffer, baseDir: resolvedBase });
   root.add(weather.root);
 
   const basePlane = new THREE.PlaneGeometry(1, 1);
@@ -387,15 +387,16 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     const haze = isHero ? 0.0 : 0.10;
     const seed = hash1(i * 19.3 + 3.1);
 
+    const yBaseBias = em.id === "vent_hero_right" ? -0.36 : -0.22;
     steamInstances.push({
-      em, w: wBase, h: hBase, yBias: -0.18, depthOff: 0.0,
+      em, w: wBase, h: hBase, yBias: yBaseBias, depthOff: 0.0,
       anchorU: 0.41, anchorV: 0.945, flipU: 0.0,
       fps: (isHero ? 11.5 : 10.2) * (0.90 + 0.20 * seed),
       phase: seed * 48.0, opacity: baseOpacity, bright, haze,
       redBounce: em.redBounce ? 1.0 : 0.0, camD2: 0,
     });
     steamInstances.push({
-      em, w: wBase * 1.12, h: hBase * 0.96, yBias: -0.12, depthOff: isHero ? 0.28 : 0.20,
+      em, w: wBase * 1.12, h: hBase * 0.96, yBias: yBaseBias + 0.06, depthOff: isHero ? 0.28 : 0.20,
       anchorU: 0.41, anchorV: 0.945, flipU: 1.0,
       fps: (isHero ? 9.4 : 8.6) * (0.90 + 0.20 * hash1(i * 31.7)),
       phase: (seed * 48.0 + 23.0) % 48.0, opacity: baseOpacity * 0.34, bright: bright * 0.95, haze: haze + 0.04,
@@ -519,7 +520,6 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       spawned++;
     }
 
-    weather.notifySparkFlash(em.pos, pScale * (1.0 + 0.4 * rainFactor));
     if (onSparkArc) onSparkArc(em.pos, pScale);
 
     const rainRateBoost = 1.0 + 0.72 * rainFactor;
@@ -847,6 +847,10 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     get rainEnabled() { return rainTarget; },
     setRain(v) { rainTarget = !!v; },
     get rainFactor() { return rainFactor; },
+    get usesPostPass() { return enabled && rainFactor > 0.005; },
+    renderWeatherPass(renderer, camera, sceneTexture) {
+      weather.renderPostPass(renderer, camera, sceneTexture);
+    },
     get redFlicker() { return lastRedFlick; },
     get simTime() { return simTime; },
     get steamCount() { return steamInstances.length; },
