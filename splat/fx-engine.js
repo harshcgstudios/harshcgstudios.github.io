@@ -13,7 +13,7 @@
 //  12: Additive wire sparks, arcs, neon halos, rain splashes, viaduct drips, beacons & dust motes
 
 import * as THREE from "three";
-import { createWeatherFX } from "./fx-weather.js?v=2.0";
+import { createWeatherFX } from "./fx-weather.js?v=2.1";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -136,6 +136,7 @@ const PLUME_FRAG = /* glsl */ `
   uniform float uMaxFlowUv;
   uniform float uIsChimney;
   uniform float uRain;
+  uniform float uLinearOut;
   uniform vec3 uRedNeonPos;
   uniform float uRedFlicker;
 
@@ -184,7 +185,8 @@ const PLUME_FRAG = /* glsl */ `
       col = mix(col, neonCol, clamp(redHit * (0.28 + 0.42 * (1.0 - a * 0.45)), 0.0, 0.66));
     }
 
-    float rainAlphaBoost = 1.0 + 0.12 * uRain * (1.0 - uIsChimney);
+    float rainAlphaBoost = 1.0 + 0.10 * uRain * (1.0 - uIsChimney);
+    if (uLinearOut > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
     gl_FragColor = vec4(col, clamp(a * baseAlpha * rainAlphaBoost, 0.0, 0.96));
   }
 `;
@@ -229,6 +231,7 @@ const SPARK_VERT = /* glsl */ `
 
 const SPARK_FRAG = /* glsl */ `
   precision mediump float;
+  uniform float uLinearOut;
   varying vec2 vUv;
   varying vec3 vColor;
   varying float vAlpha;
@@ -245,12 +248,15 @@ const SPARK_FRAG = /* glsl */ `
       float halo = exp(-d2 * 3.8) * 0.45;
       float intens = (core + halo) * vAlpha;
       vec3 c = mix(vColor, vec3(1.0, 0.99, 0.92), clamp(core * 0.82, 0.0, 1.0));
+      if (uLinearOut > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.2));
       gl_FragColor = vec4(c * intens, intens);
     } else {
       float g = pow(max(0.0, 1.0 - sqrt(d2)), 2.25);
       float core = exp(-d2 * 14.0) * 0.55;
       float intens = (g * 0.75 + core) * vAlpha;
-      gl_FragColor = vec4(vColor * intens, intens);
+      vec3 c = vColor;
+      if (uLinearOut > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.2));
+      gl_FragColor = vec4(c * intens, intens);
     }
   }
 `;
@@ -413,6 +419,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     uMaxFlowUv:  { value: 0.065 },
     uIsChimney:  { value: 0.0 },
     uRain:       { value: 0.0 },
+    uLinearOut:  { value: 0.0 },
     uRedNeonPos: { value: heroNeonPosVec },
     uRedFlicker: { value: 1.0 },
   };
@@ -457,6 +464,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     uMaxFlowUv:  { value: 0.065 },
     uIsChimney:  { value: 1.0 },
     uRain:       { value: 0.0 },
+    uLinearOut:  { value: 0.0 },
     uRedNeonPos: { value: heroNeonPosVec },
     uRedFlicker: { value: 1.0 },
   };
@@ -568,9 +576,11 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
   glowGeo.setAttribute("aSize", gSzAttr);
   glowGeo.setAttribute("aColor", gColAttr);
 
+  const glowUniforms = { uLinearOut: { value: 0.0 } };
   const glowMat = new THREE.ShaderMaterial({
     vertexShader: SPARK_VERT,
     fragmentShader: SPARK_FRAG,
+    uniforms: glowUniforms,
     transparent: true,
     depthTest: true,
     depthWrite: false,
@@ -606,13 +616,17 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     const heroRedFlick = heroRedNeon ? neonFlicker(t, 1.37) : 1.0;
     lastRedFlick = heroRedFlick;
 
+    const isLinearPass = enabled && rainFactor > 0.005 ? 1.0 : 0.0;
     steamUniforms.uLoaded.value = steamFade;
     steamUniforms.uRain.value = rainFactor;
+    steamUniforms.uLinearOut.value = isLinearPass;
     steamUniforms.uRedFlicker.value = heroRedFlick;
 
     chimneyUniforms.uLoaded.value = chimneyFade;
     chimneyUniforms.uRain.value = rainFactor;
+    chimneyUniforms.uLinearOut.value = isLinearPass;
     chimneyUniforms.uRedFlicker.value = heroRedFlick;
+    glowUniforms.uLinearOut.value = isLinearPass;
 
     if (camera) camera.getWorldPosition(camWorldPos);
     const cx = camWorldPos.x, cy = camWorldPos.y, cz = camWorldPos.z;

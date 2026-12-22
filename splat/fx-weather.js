@@ -135,12 +135,14 @@ function buildWaterOccluderMesh(depthBuffer, floorY) {
 }
 
 // ============================================================================
-// 1. PASS-2 SCENE BLIT WITH SUBTLE WET OVERCAST POROSITY GRADE
+// 1. PASS-2 SCENE BLIT: EXACT LINEAR->SRGB + NATURAL CLOUDY RAINY MIST (ZERO CRUSH!)
 // ============================================================================
 const BLIT_VERT = /* glsl */ `
   varying vec2 vUv;
+  varying vec2 vNdc;
   void main() {
     vUv = uv;
+    vNdc = position.xy;
     gl_Position = vec4(position.xy, 0.9999, 1.0);
   }
 `;
@@ -148,14 +150,45 @@ const BLIT_VERT = /* glsl */ `
 const BLIT_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D uSceneTex;
+  uniform sampler2D uDepthTex;
+  uniform mat4 uInvProj;
+  uniform mat4 uCamWorld;
   uniform float uRain;
   varying vec2 vUv;
+  varying vec2 vNdc;
+
+  const float PI = 3.14159265359;
+  const float MAX_DEPTH = 128.0;
+
+  vec3 linToSrgb(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
+  }
 
   void main() {
-    vec3 col = texture2D(uSceneTex, vUv).rgb;
-    // Wet overcast porosity: deepens shadows & dampens dry dusty albedo cleanly without muddying highlights!
-    vec3 wetCol = pow(max(col, vec3(0.0001)), vec3(1.16)) * vec3(0.84, 0.88, 0.94);
-    gl_FragColor = vec4(mix(col, wetCol, uRain), 1.0);
+    // Decode Spark's linear sceneRT back to exact 1:1 native sRGB (eliminates all dark contrast crush!)
+    vec3 srgb = linToSrgb(texture2D(uSceneTex, vUv).rgb);
+
+    // Subtle natural rainy overcast color balance (cool slightly desaturated daylight, open shadows!)
+    float lum = dot(srgb, vec3(0.299, 0.587, 0.114));
+    vec3 rainyCol = mix(srgb, vec3(lum), 0.12 * uRain);
+    rainyCol = rainyCol * mix(vec3(1.0), vec3(0.93, 0.96, 1.00), uRain) + vec3(0.012, 0.015, 0.018) * uRain;
+
+    // Gentle distance-based rainy atmospheric mist using world depth map (softens far skyline organically!)
+    vec4 clip = vec4(vNdc, 1.0, 1.0);
+    vec4 view = uInvProj * clip;
+    vec3 dirW = normalize((uCamWorld * vec4(view.xyz / view.w, 0.0)).xyz);
+    float az = atan(dirW.x, -dirW.z);
+    float el = asin(clamp(dirW.y, -1.0, 1.0));
+    vec2 dUv = vec2(az / (2.0 * PI) + 0.5, clamp(0.5 - el / PI, 0.004, 0.996));
+    vec4 rg = texture2D(uDepthTex, dUv);
+    float sceneD = (rg.r + rg.g / 255.0) * MAX_DEPTH;
+
+    // Smooth atmospheric rain veil on mid/far structures (zero harsh edges, never washes out foreground!)
+    float mistAmt = smoothstep(14.0, 72.0, sceneD) * smoothstep(-0.35, 0.12, el);
+    vec3 mistCol = mix(vec3(0.58, 0.62, 0.66), vec3(0.70, 0.74, 0.77), smoothstep(0.0, 0.45, el));
+    rainyCol = mix(rainyCol, mistCol, mistAmt * 0.24 * uRain);
+
+    gl_FragColor = vec4(mix(srgb, rainyCol, uRain), 1.0);
   }
 `;
 
@@ -281,6 +314,10 @@ const WATER_FRAG = /* glsl */ `
     return texture2D(uEnvTex, uv).rgb;
   }
 
+  vec3 linToSrgb(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
+  }
+
   void main() {
     float rainVis = uRain * uReady;
     if (rainVis < 0.005) discard;
@@ -392,8 +429,8 @@ const WATER_FRAG = /* glsl */ `
           texture2D(uSceneTex, clamp(distUv + vec2( b.x, -b.y), 0.002, 0.998)).rgb * 0.15 +
           texture2D(uSceneTex, clamp(distUv + vec2(-b.x, -b.y), 0.002, 0.998)).rgb * 0.15
         );
-        // Apply matching overcast wet grade to reflected scene so tonal balance is 100% seamless
-        ssrCol = pow(max(ssrCol, vec3(0.0001)), vec3(1.12)) * vec3(0.86, 0.90, 0.95);
+        // Decode linear sceneRT to exact natural sRGB with gentle rainy overcast cool tint!
+        ssrCol = linToSrgb(ssrCol) * vec3(0.93, 0.96, 1.00);
       }
     }
 
@@ -401,23 +438,22 @@ const WATER_FRAG = /* glsl */ `
     vec3 envCol = sampleEnv(normalize(hitPos));
     vec3 reflCol = mix(envCol, ssrCol, ssrWeight);
 
-    // True physical water optics (IOR 1.333):
-    // 1. Sample real concrete underneath -> porous darkening + gentle underwater refraction
-    vec3 baseCol = texture2D(uSceneTex, screenUv).rgb;
+    // True physical water optics (IOR 1.333) in exact natural sRGB (open shadows, zero contrast crush!):
+    vec3 baseCol = linToSrgb(texture2D(uSceneTex, screenUv).rgb);
     vec2 refrUv = clamp(screenUv + totalGrad * 0.012 * puddleCore, 0.002, 0.998);
-    vec3 refrCol = texture2D(uSceneTex, refrUv).rgb;
-    vec3 dampConcrete = pow(max(baseCol, vec3(0.0001)), vec3(1.30)) * vec3(0.64, 0.67, 0.71);
-    vec3 puddleBed    = pow(max(refrCol, vec3(0.0001)), vec3(1.38)) * vec3(0.50, 0.53, 0.57);
+    vec3 refrCol = linToSrgb(texture2D(uSceneTex, refrUv).rgb);
+    // Natural porous water darkening on damp tarmac & puddle beds (retains full shadow detail!)
+    vec3 dampConcrete = baseCol * vec3(0.75, 0.78, 0.82);
+    vec3 puddleBed    = refrCol * vec3(0.60, 0.63, 0.67);
 
-    // 2. Real Schlick Fresnel: clear dark concrete straight down -> crisp liquid mirror at grazing angles!
+    // Real Schlick Fresnel: natural dark wet concrete straight down -> crisp liquid mirror at grazing angles!
     float ndv = clamp(dot(N, V), 0.0, 1.0);
     float fresnel = 0.025 + 0.955 * pow(1.0 - ndv, 4.0);
 
-    vec3 dampSurf   = mix(dampConcrete, reflCol, fresnel * 0.36);
-    vec3 puddleSurf = mix(puddleBed,    reflCol, clamp(0.08 + fresnel * 0.92, 0.08, 0.90));
+    vec3 dampSurf   = mix(dampConcrete, reflCol, fresnel * 0.34);
+    vec3 puddleSurf = mix(puddleBed,    reflCol, clamp(0.10 + fresnel * 0.88, 0.10, 0.88));
     vec3 waterOut   = mix(dampSurf, puddleSurf, puddleCore);
 
-    // Blit pass already rendered baseGraded beneath -> straight alpha blend avoids double-mixing!
     gl_FragColor = vec4(waterOut, clamp(dampArea * rainVis, 0.0, 1.0));
   }
 `;
@@ -465,7 +501,7 @@ const CABLE_VERT = /* glsl */ `
     vec3 side = normalize(cross(tang, toCam) + vec3(0.0001, 0.0, 0.0));
 
     float camD = length(cameraPosition - center);
-    float effR = max(radius, camD * 0.0018);
+    float effR = max(radius * 0.70, camD * 0.0011);
     vec3 wPos = center + side * (position.y * effR);
     vWorldPos = wPos;
     gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
@@ -475,6 +511,7 @@ const CABLE_VERT = /* glsl */ `
 const CABLE_FRAG = /* glsl */ `
   precision mediump float;
   uniform float uRain;
+  uniform float uLinearOut;
   uniform vec3 uRedNeonPos;
   uniform float uRedFlicker;
   uniform vec3 uCyanNeonPos;
@@ -498,7 +535,8 @@ const CABLE_FRAG = /* glsl */ `
     float cyanHit = smoothstep(16.0, 3.0, dnC) * 0.22;
     col += vec3(0.18, 0.90, 1.0) * cyanHit * (0.20 + 0.40 * wetGlint);
 
-    gl_FragColor = vec4(col, alpha * 0.94);
+    if (uLinearOut > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
+    gl_FragColor = vec4(col, alpha * 0.92);
   }
 `;
 
@@ -603,9 +641,12 @@ export function createWeatherFX(fxConfig, { isMobile = false, depthBuffer = null
   const envTex   = loader ? loadRawTexture(loader, new URL("cyber_dock_env.webp?v=2", resolvedBase).href, onAsset, { wrapRepeat: true }) : dummyTex;
   const depthTex = depthBuffer ? buildDepthDataTexture(depthBuffer) : dummyTex;
 
-  // --- PASS 2A: Fullscreen Blit of Live sceneRT with Wet Overcast Porosity Grade (renderOrder 0) ---
+  // --- PASS 2A: Fullscreen Blit of Linear sceneRT -> Exact Natural sRGB + Soft Rainy Mist (renderOrder 0) ---
   const blitUniforms = {
     uSceneTex: { value: dummyTex },
+    uDepthTex: { value: depthTex },
+    uInvProj:  { value: new THREE.Matrix4() },
+    uCamWorld: { value: new THREE.Matrix4() },
     uRain:     { value: 0 },
   };
   const blitMesh = new THREE.Mesh(
@@ -741,6 +782,7 @@ export function createWeatherFX(fxConfig, { isMobile = false, depthBuffer = null
     uTime:        { value: 0 },
     uWindBoost:   { value: 0.45 },
     uRain:        { value: 0 },
+    uLinearOut:   { value: 0 },
     uRedNeonPos:  { value: redNeonPos },
     uRedFlicker:  { value: 1.0 },
     uCyanNeonPos: { value: cyanNeonPos },
@@ -801,6 +843,7 @@ export function createWeatherFX(fxConfig, { isMobile = false, depthBuffer = null
       cableUniforms.uTime.value = t;
       cableUniforms.uWindBoost.value = 0.55 + 0.85 * rain;
       cableUniforms.uRain.value = rain;
+      cableUniforms.uLinearOut.value = rain > 0.005 ? 1.0 : 0.0;
       cableUniforms.uRedFlicker.value = redFlicker;
     }
 
@@ -836,6 +879,8 @@ export function createWeatherFX(fxConfig, { isMobile = false, depthBuffer = null
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     viewProjMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     blitUniforms.uSceneTex.value = sceneTexture;
+    blitUniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+    blitUniforms.uCamWorld.value.copy(camera.matrixWorld);
     waterUniforms.uSceneTex.value = sceneTexture;
     renderer.render(postScene, camera);
   }

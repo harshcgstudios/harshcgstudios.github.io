@@ -152,7 +152,7 @@
   <script type="module">
     import * as THREE from "three";
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=5.1";
+    import { createCyberDockFX } from "./fx-engine.js?v=5.2";
     import { createSpatialAudio } from "./audio-engine.js?v=2.0";
 
     const $ = (id) => document.getElementById(id);
@@ -174,12 +174,16 @@
     scene.add(rig);
     window.splatkit = { THREE, scene, rig, camera, controls, meshes: [] };
 
-    // Reusable offscreen scene target for 2-pass Real-World SSR Water Reflections (ONLY active when Rain is ON!)
+    // Use HalfFloatType ONLY when framebuffer-renderable (EXT_color_buffer_float/half_float), else UnsignedByteType!
+    const useHalfFloat = Boolean(
+      renderer.extensions.has("EXT_color_buffer_float") ||
+      renderer.extensions.has("EXT_color_buffer_half_float")
+    );
     const sceneRT = new THREE.WebGLRenderTarget(1, 1, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
-      type: THREE.UnsignedByteType,
+      type: useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
       depthBuffer: true,
       stencilBuffer: false,
     });
