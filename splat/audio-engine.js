@@ -174,23 +174,34 @@ export function createSpatialAudio(fxConfig) {
     neonOsc.start();
   }
 
-  function triggerThunder() {
+  function triggerThunder(pos = null, delaySec = 0.0, intensity = 0.85) {
     if (!ctx || !active || !brownBuf) return;
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + Math.max(0.0, delaySec);
+    const dest = pos ? makePanner(ctx, pos, { refDistance: 28.0, maxDistance: 220.0, rolloffFactor: 0.65 }) : null;
+    if (dest) dest.connect(masterGain);
+    const targetNode = dest || masterGain;
+
+    // Initial distant thunder crack + deep rolling sub-bass storm rumble
     const src = ctx.createBufferSource();
     src.buffer = brownBuf;
-    src.playbackRate.value = 0.42 + Math.random() * 0.20;
+    src.playbackRate.value = 0.36 + Math.random() * 0.18;
     const flt = ctx.createBiquadFilter();
     flt.type = "lowpass";
-    flt.frequency.setValueAtTime(145, now);
-    flt.frequency.exponentialRampToValueAtTime(48, now + 3.6);
+    flt.frequency.setValueAtTime(220, now);
+    flt.frequency.exponentialRampToValueAtTime(52, now + 4.2);
     const g = ctx.createGain();
+    const peak = Math.min(0.55, 0.38 * intensity);
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.28, now + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
-    src.connect(flt).connect(g).connect(masterGain);
+    g.gain.linearRampToValueAtTime(peak, now + 0.16);
+    g.gain.exponentialRampToValueAtTime(peak * 0.45, now + 0.85);
+    g.gain.linearRampToValueAtTime(peak * 0.62, now + 1.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 4.6);
+    src.connect(flt).connect(g).connect(targetNode);
     src.start(now);
-    src.stop(now + 4.0);
+    src.stop(now + 4.8);
+    src.onended = () => {
+      try { src.disconnect(); flt.disconnect(); g.disconnect(); if (dest) dest.disconnect(); } catch {}
+    };
   }
 
   function triggerSpark(pos, intensity = 1.0) {
@@ -279,14 +290,7 @@ export function createSpatialAudio(fxConfig) {
     rainBodyGain.gain.setTargetAtTime(0.32 * rain * fxMul, now, 0.18);
     rainPatterGain.gain.setTargetAtTime(0.085 * rain * fxMul, now, 0.18);
 
-    if (rain > 0.45 && fxEnabled) {
-      thunderCooldown -= dt;
-      if (thunderCooldown <= 0) {
-        triggerThunder();
-        thunderCooldown = 16.0 + Math.random() * 14.0;
-      }
-    }
-
+    // Rolling thunder is now synced directly to visual cloud lightning strikes!
     neonHumGain.gain.setTargetAtTime(0.022 * redFlicker * fxMul, now, 0.05);
 
     for (let i = 0; i < steamGains.length; i++) {
@@ -299,5 +303,6 @@ export function createSpatialAudio(fxConfig) {
     setEnabled,
     update,
     triggerSpark,
+    triggerThunder,
   };
 }

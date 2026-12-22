@@ -13,7 +13,7 @@
 //  12: Additive wire sparks, arcs, neon halos, rain splashes, viaduct drips, beacons & dust motes
 
 import * as THREE from "three";
-import { createWeatherFX } from "./fx-weather.js?v=2.1";
+import { createWeatherFX } from "./fx-weather.js?v=3.0";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -180,9 +180,10 @@ const PLUME_FRAG = /* glsl */ `
 
     if (vStyle.w > 0.5) {
       float dn = length(vWorldPos - uRedNeonPos);
-      float redHit = smoothstep(5.8, 1.2, dn) * uRedFlicker;
-      vec3 neonCol = vec3(1.0, 0.28, 0.22);
-      col = mix(col, neonCol, clamp(redHit * (0.28 + 0.42 * (1.0 - a * 0.45)), 0.0, 0.66));
+      float redHit = smoothstep(5.4, 1.3, dn) * uRedFlicker;
+      // Subtle filmic crimson neon bounce (natural red-coral glow, never pastel bubblegum pink!)
+      vec3 neonCol = vec3(0.92, 0.22, 0.16);
+      col = mix(col, neonCol, clamp(redHit * (0.20 + 0.30 * (1.0 - a * 0.5)), 0.0, 0.46));
     }
 
     float rainAlphaBoost = 1.0 + 0.10 * uRain * (1.0 - uIsChimney);
@@ -337,7 +338,7 @@ function createPlumeLayerMesh(count, basePlane, uniforms, renderOrder) {
   };
 }
 
-export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = null, baseDir = null, onSparkArc = null } = {}) {
+export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = null, baseDir = null, onSparkArc = null, onLightning = null } = {}) {
   const emitters = Array.isArray(fxConfig?.emitters) ? fxConfig.emitters : [];
   const floorY = Number.isFinite(fxConfig?.floor_y) ? fxConfig.floor_y : -3.044;
   const resolvedBase = baseDir || (typeof location !== "undefined" ? new URL("./models/", location.href).href : "http://localhost/models/");
@@ -355,7 +356,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     root.add(buildDepthOccluderMesh(depthBuffer));
   }
 
-  const weather = createWeatherFX(fxConfig, { isMobile, depthBuffer, baseDir: resolvedBase });
+  const weather = createWeatherFX(fxConfig, { isMobile, depthBuffer, baseDir: resolvedBase, onLightning });
   root.add(weather.root);
 
   const basePlane = new THREE.PlaneGeometry(1, 1);
@@ -869,8 +870,8 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     get simTime() { return simTime; },
     get steamCount() { return steamInstances.length; },
     get chimneyCount() { return chimneyInstances.length; },
-    get cableCount() { return weather.cableCount; },
     get rainCount() { return weather.rainCount; },
+    get lightAmp() { return weather.lightAmp; },
     get maxGlow() { return maxGlow; },
   };
 }
