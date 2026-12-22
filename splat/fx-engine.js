@@ -1,15 +1,21 @@
-// High-Performance 60 FPS Photoreal 3D-Simulated Fluid FX Engine (v3) for Cyber-Dock 360°
+// High-Performance 60 FPS Photoreal 3D-Simulated Fluid + Blade Runner FX Engine (v4) for Cyber-Dock 360°
 // ZERO per-frame Spark SplatMesh re-sorting! Static 6M splats stay idle at 60fps.
-// Architecture:
-//  - Invisible 3D spherical depth-only occluder mesh (colorWrite:false, depthWrite:true, renderOrder:1)
-//    so fluid plumes & wire sparks occlude cleanly BEHIND foreground pipes, signs & crates.
-//  - True 3D Navier-Stokes volumetric raymarched fluid atlases (48 x 448px HD frames) with
-//    dense DIS optical-flow motion-vector warping -> silky 60fps liquid motion matching the 6M still splat.
-//  - Dual-layer 3D cylindrical/wind-plane plume geometry with real-time crimson neon subsurface bounce.
-//  - Velocity-stretched GLSL additive electrical wire sparks with real gravity & floor bounce,
-//    flickering fluorescent neon ballast halos, skyline aviation strobes & subtle yard embers.
+// Pipeline (strict transparent renderOrder):
+//   0: SparkRenderer (6M Full-SH3 static Gaussian Splats)
+//   1: High-res 360x180 invisible depth occluder shell (colorWrite:false, depthWrite:true)
+//   2: Night Blade Runner storm sky dome (depth-masked behind skyscraper silhouettes)
+//   3: Fullscreen Multiply Day-for-Night / Wet-Overcast atmosphere relight pass
+//   4: Terrain-hugging wet concrete darkening pass (512x512 floor clearance mask)
+//   5: Mirror-reflective rippling concrete puddles (world-aligned 360° env + live neon/spark streaks)
+//   6: True 3D Navier-Stokes skyline smokestacks (48 x 448px HD + DIS optical flow)
+//   7: Distant patrolling Blade Runner Spinners & heavy cargo barges + volumetric searchlights
+//   8: True 3D Navier-Stokes ground steam vents (48 x 448px HD + DIS optical flow + neon scatter)
+//   9: 11 raycast-verified wind-swaying hanging power cables & dangling broken wires
+//  10: Depth-occluded infinite 3D wind-tilted rain streaks catching neon backlight
+//  11: Additive sparks, arcs, neon light pools, dock work-lights, ship lights, splashes, drips & beacons
 
 import * as THREE from "three";
+import { createBladeRunnerFX } from "./fx-bladerunner.js?v=1.0";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -33,7 +39,7 @@ function neonFlicker(t, seed) {
   return Math.max(0.18, (0.88 + 0.07 * s1 + 0.04 * s2) * glitch);
 }
 
-// Build invisible 3D depth-only occluder shell from cyber_dock_44cam.depth.bin (63 KB)
+// Build invisible 3D depth-only occluder shell from cyber_dock_44cam.depth_hi.bin (or depth.bin)
 export function buildDepthOccluderMesh(arrayBuffer) {
   const dv = new DataView(arrayBuffer);
   const W = dv.getUint16(0, true);
@@ -91,13 +97,13 @@ export function buildDepthOccluderMesh(arrayBuffer) {
 }
 
 // ============================================================================
-// OPTICAL-FLOW WARPED 3D FLUID PLUME SHADER (48 x 448px HD Volumetric Frames)
+// OPTICAL-FLOW WARPED 3D FLUID PLUME SHADER (Day / Rain / Night Blade Runner)
 // ============================================================================
 const PLUME_VERT = /* glsl */ `
-  attribute vec3 aOrigin;   // 3D world position of pipe/chimney nozzle mouth
-  attribute vec3 aAxisX;    // world-space horizontal vector (magnitude = plume width)
-  attribute vec3 aAxisY;    // world-space vertical vector (magnitude = plume height)
-  attribute vec4 aAnchor;   // x=nozzleU, y=nozzleV, z=flipU (0 or 1), w=frameFloat (0..48)
+  attribute vec3 aOrigin;
+  attribute vec3 aAxisX;
+  attribute vec3 aAxisY;
+  attribute vec4 aAnchor;   // x=nozzleU, y=nozzleV, z=flipU, w=frameFloat
   attribute vec4 aStyle;    // x=opacity, y=brightness, z=skyHazeMix, w=redBounce
 
   varying vec2 vTileUv;
@@ -106,17 +112,15 @@ const PLUME_VERT = /* glsl */ `
   varying vec3 vWorldPos;
 
   void main() {
-    // PlaneGeometry(1, 1): uv.y=0 bottom, uv.y=1 top -> flip to image coords (v=0 top, v=1 bottom nozzle)
     float uTile = mix(uv.x, 1.0 - uv.x, aAnchor.z);
     float vTile = 1.0 - uv.y;
     vTileUv = vec2(uTile, vTile);
     vFrame = aAnchor.w;
     vStyle = aStyle;
 
-    // Anchor texture nozzle (aAnchor.x, aAnchor.y) precisely onto world aOrigin
     float anchorU = mix(aAnchor.x, 1.0 - aAnchor.x, aAnchor.z);
     float dx = uv.x - anchorU;
-    float dy = aAnchor.y - vTile; // 0 at nozzle rim, positive rising upward
+    float dy = aAnchor.y - vTile;
 
     vec3 wPos = aOrigin + aAxisX * dx + aAxisY * dy;
     vWorldPos = wPos;
@@ -130,11 +134,15 @@ const PLUME_FRAG = /* glsl */ `
   uniform sampler2D uPlumeTex;
   uniform sampler2D uFlowTex;
   uniform float uLoaded;
-  uniform vec2 uGrid;        // (8.0, 6.0)
-  uniform float uNumFrames;  // 48.0
-  uniform float uMaxFlowUv;  // 0.065 (exact match to 3D sim encoder)
+  uniform vec2 uGrid;
+  uniform float uNumFrames;
+  uniform float uMaxFlowUv;
+  uniform float uIsChimney;
+  uniform float uRain;
+  uniform float uNight;
   uniform vec3 uRedNeonPos;
   uniform float uRedFlicker;
+  uniform vec3 uCyanNeonPos;
 
   varying vec2 vTileUv;
   varying float vFrame;
@@ -144,7 +152,6 @@ const PLUME_FRAG = /* glsl */ `
   vec2 tileToAtlas(float idx, vec2 tuv) {
     float ci = mod(idx, uGrid.x);
     float ri = floor(idx / uGrid.x);
-    // 1.8-texel inset guarantees zero tile-border seam bleed even under optical-flow warp
     vec2 safeTuv = clamp(tuv, vec2(0.0045), vec2(0.9955));
     return (vec2(ci, ri) + safeTuv) / uGrid;
   }
@@ -158,44 +165,65 @@ const PLUME_FRAG = /* glsl */ `
     float fB = mod(fA + 1.0, uNumFrames);
     float frac = fract(f);
 
-    // Dense DIS optical-flow motion vector for current tile pixel
     vec2 flow = (texture2D(uFlowTex, tileToAtlas(fA, vTileUv)).rg * 2.0 - 1.0) * uMaxFlowUv;
-
-    // Bidirectional flow warp -> silky 60/120fps liquid fluid motion with zero stepping or ghosting
     vec2 uvA = vTileUv - flow * frac;
     vec2 uvB = vTileUv + flow * (1.0 - frac);
 
     vec4 sA = texture2D(uPlumeTex, tileToAtlas(fA, uvA));
     vec4 sB = texture2D(uPlumeTex, tileToAtlas(fB, uvB));
 
-    // Premultiplied interpolation eliminates dark halos on thin moving tendrils
     vec3 rgbPre = mix(sA.rgb * sA.a, sB.rgb * sB.a, frac);
     float a = mix(sA.a, sB.a, frac);
     if (a < 0.006) discard;
     vec3 col = rgbPre / max(a, 0.001);
 
-    // Subtle per-emitter tonal calibration & atmospheric overcast sky haze
     col *= vStyle.y;
-    col = mix(col, vec3(0.76, 0.78, 0.79), vStyle.z);
+    vec3 skyHazeCol = mix(vec3(0.76, 0.78, 0.79), vec3(0.42, 0.48, 0.54), uRain * 0.65);
+    skyHazeCol = mix(skyHazeCol, vec3(0.08, 0.12, 0.18), uNight);
+    col = mix(col, skyHazeCol, vStyle.z);
 
-    // Real-time 3D crimson neon subsurface scatter on Hero Right Vent (synced to flickering sign)
-    if (vStyle.w > 0.5) {
-      float dn = length(vWorldPos - uRedNeonPos);
-      float redHit = smoothstep(5.8, 1.2, dn) * uRedFlicker;
-      vec3 neonCol = vec3(1.0, 0.28, 0.22);
-      col = mix(col, neonCol, clamp(redHit * (0.28 + 0.42 * (1.0 - a * 0.45)), 0.0, 0.66));
+    // Rainy day cool damp tint
+    col *= mix(vec3(1.0), vec3(0.84, 0.89, 0.96), uRain * (1.0 - uNight));
+
+    // Night Blade Runner volumetric relighting!
+    if (uNight > 0.005) {
+      if (uIsChimney > 0.5) {
+        // Dark smoky industrial silhouettes backlit softly by distant megacity horizon glow
+        vec3 nightChim = col * vec3(0.16, 0.21, 0.29) + vec3(0.025, 0.04, 0.065) * (1.0 - a * 0.5);
+        col = mix(col, nightChim, uNight);
+      } else {
+        // Steam drops into cool wet midnight-blue shadow, ready to ignite under nearby neon!
+        vec3 nightSteam = col * vec3(0.18, 0.25, 0.36);
+        // Subtle icy cyan glow on left yard steam from left tower neon sign
+        float dCyan = length(vWorldPos - uCyanNeonPos);
+        float cyanHit = smoothstep(28.0, 6.0, dCyan);
+        nightSteam += vec3(0.10, 0.52, 0.65) * cyanHit * (0.28 + 0.35 * (1.0 - a * 0.4));
+        col = mix(col, nightSteam, uNight);
+      }
     }
 
-    gl_FragColor = vec4(col, clamp(a * baseAlpha, 0.0, 0.96));
+    // Real-time 3D crimson neon subsurface scatter on Hero Right Vent (dramatic in Night Blade Runner!)
+    if (vStyle.w > 0.5) {
+      float dn = length(vWorldPos - uRedNeonPos);
+      float redHit = smoothstep(mix(5.8, 8.2, uNight), 1.1, dn) * uRedFlicker;
+      vec3 neonCol = mix(vec3(1.0, 0.28, 0.22), vec3(1.0, 0.14, 0.24), uNight);
+      float redStr = clamp(redHit * (mix(0.28, 0.68, uNight) + 0.42 * (1.0 - a * 0.45)), 0.0, mix(0.66, 0.94, uNight));
+      col = mix(col, neonCol, redStr);
+      // Extra hot crimson core bloom right beside the neon tube at night
+      col += vec3(0.45, 0.05, 0.09) * redHit * uNight * (0.35 + 0.65 * (1.0 - a * 0.5));
+    }
+
+    float rainAlphaBoost = 1.0 + 0.12 * uRain * (1.0 - uIsChimney);
+    gl_FragColor = vec4(col, clamp(a * baseAlpha * rainAlphaBoost, 0.0, 0.96));
   }
 `;
 
 // ============================================================================
-// GLSL VELOCITY-STRETCHED ADDITIVE SPARKS, ARCS, NEON HALOS & BEACONS SHADER
+// GLSL VELOCITY-STRETCHED ADDITIVE SPARKS, ARCS, NEON POOLS, DRIPS & BEACONS
 // ============================================================================
 const SPARK_VERT = /* glsl */ `
   attribute vec3 aPos;
-  attribute vec3 aDir;     // world-space streak velocity vector (0 for radial glow/beacon)
+  attribute vec3 aDir;
   attribute vec4 aSize;    // x=width, y=length, z=alpha, w=mode (0=streak, 1=soft glow)
   attribute vec3 aColor;
 
@@ -236,7 +264,7 @@ const SPARK_FRAG = /* glsl */ `
   varying float vMode;
 
   void main() {
-    if (vAlpha < 0.005) discard;
+    if (vAlpha < 0.004) discard;
     vec2 p = vUv * 2.0 - 1.0;
     float d2 = dot(p, p);
     if (d2 > 1.0) discard;
@@ -274,7 +302,6 @@ function loadAtlasPair(loader, baseDir, plumeName, flowName, onReady) {
   const fUrl = new URL(flowName, baseDir).href;
   const plumeTex = loader.load(pUrl, configure);
   const flowTex = loader.load(fUrl, configure);
-  // Pre-configure flags so Three.js uses them immediately on upload
   [plumeTex, flowTex].forEach((tex) => {
     tex.flipY = false;
     tex.generateMipmaps = false;
@@ -333,9 +360,9 @@ function createPlumeLayerMesh(count, basePlane, uniforms, renderOrder) {
   };
 }
 
-export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = null, baseDir = null } = {}) {
+export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = null, baseDir = null, onSparkArc = null } = {}) {
   const emitters = Array.isArray(fxConfig?.emitters) ? fxConfig.emitters : [];
-  const floorY = Number.isFinite(fxConfig?.floor_y) ? fxConfig.floor_y : -3.04;
+  const floorY = Number.isFinite(fxConfig?.floor_y) ? fxConfig.floor_y : -3.044;
   const resolvedBase = baseDir || (typeof location !== "undefined" ? new URL("./models/", location.href).href : "http://localhost/models/");
 
   const steamEmitters   = emitters.filter((e) => e.kind === "steam");
@@ -344,15 +371,18 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
   const neonEmitters    = emitters.filter((e) => e.kind === "sign" || e.kind === "neon");
   const beaconEmitters  = emitters.filter((e) => e.kind === "beacon");
   const heroRedNeon     = neonEmitters.find((e) => e.id === "neon_right_red");
+  const heroCyanNeon    = neonEmitters.find((e) => e.id === "neon_left_cyan");
 
   const root = new THREE.Group();
 
-  // Invisible 3D depth occluder shell (renders after Spark, before FX!)
-  let depthMesh = null;
+  // RenderOrder 1: High-res 360x180 invisible 3D depth occluder shell
   if (depthBuffer) {
-    depthMesh = buildDepthOccluderMesh(depthBuffer);
-    root.add(depthMesh);
+    root.add(buildDepthOccluderMesh(depthBuffer));
   }
+
+  // Mount Blade Runner Rain + Wet Puddles + Swaying Cables + Patrolling Spinners module!
+  const bladeRunner = createBladeRunnerFX(fxConfig, { isMobile, baseDir: resolvedBase });
+  root.add(bladeRunner.root);
 
   const basePlane = new THREE.PlaneGeometry(1, 1);
   const sparkPlane = new THREE.PlaneGeometry(2, 2);
@@ -376,14 +406,14 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     : { plumeTex: dummyTex, flowTex: dummyTex };
 
   const heroNeonPosVec = new THREE.Vector3(...(heroRedNeon ? heroRedNeon.pos : [12.038, 2.513, 3.817]));
+  const heroCyanPosVec = new THREE.Vector3(...(heroCyanNeon ? heroCyanNeon.pos : [-15.82, 19.404, 10.042]));
 
-  // --- 1A. Ground Pressurized Steam Vents (2 staggered 3D parallax layers per vent!) ---
+  // --- 1A. Ground Pressurized Steam Vents (renderOrder 8) ---
   const steamInstances = [];
   for (let i = 0; i < steamEmitters.length; i++) {
     const em = steamEmitters[i];
     const isHero = em.id.includes("hero");
     const sc = em.scale || 1.0;
-    // Calibrated to match the real pipe & steam proportions of Cyber-Dock 360°
     const hBase = isHero ? (em.id === "vent_hero_right" ? 6.4 : 5.9) : 4.4 * sc;
     const wBase = hBase * 0.84;
     const baseOpacity = isHero ? 0.94 : 0.72;
@@ -391,59 +421,40 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     const haze = isHero ? 0.0 : 0.10;
     const seed = hash1(i * 19.3 + 3.1);
 
-    // Primary crisp foreground column
     steamInstances.push({
-      em,
-      w: wBase,
-      h: hBase,
-      yBias: -0.18,
-      depthOff: 0.0,
-      anchorU: 0.41,
-      anchorV: 0.945,
-      flipU: 0.0,
+      em, w: wBase, h: hBase, yBias: -0.18, depthOff: 0.0,
+      anchorU: 0.41, anchorV: 0.945, flipU: 0.0,
       fps: (isHero ? 11.5 : 10.2) * (0.90 + 0.20 * seed),
-      phase: seed * 48.0,
-      opacity: baseOpacity,
-      bright,
-      haze,
-      redBounce: em.redBounce ? 1.0 : 0.0,
-      camD2: 0,
+      phase: seed * 48.0, opacity: baseOpacity, bright, haze,
+      redBounce: em.redBounce ? 1.0 : 0.0, camD2: 0,
     });
-
-    // Subtle depth-offset volumetric parallax layer (adds true 3D body & breaks up loop periodicity!)
     steamInstances.push({
-      em,
-      w: wBase * 1.12,
-      h: hBase * 0.96,
-      yBias: -0.12,
-      depthOff: isHero ? 0.28 : 0.20,
-      anchorU: 0.41,
-      anchorV: 0.945,
-      flipU: 1.0,
+      em, w: wBase * 1.12, h: hBase * 0.96, yBias: -0.12, depthOff: isHero ? 0.28 : 0.20,
+      anchorU: 0.41, anchorV: 0.945, flipU: 1.0,
       fps: (isHero ? 9.4 : 8.6) * (0.90 + 0.20 * hash1(i * 31.7)),
-      phase: (seed * 48.0 + 23.0) % 48.0,
-      opacity: baseOpacity * 0.34,
-      bright: bright * 0.95,
-      haze: haze + 0.04,
-      redBounce: em.redBounce ? 1.0 : 0.0,
-      camD2: 0,
+      phase: (seed * 48.0 + 23.0) % 48.0, opacity: baseOpacity * 0.34, bright: bright * 0.95, haze: haze + 0.04,
+      redBounce: em.redBounce ? 1.0 : 0.0, camD2: 0,
     });
   }
 
   const steamUniforms = {
-    uPlumeTex:   { value: steamAtlases.plumeTex },
-    uFlowTex:    { value: steamAtlases.flowTex },
-    uLoaded:     { value: 0.0 },
-    uGrid:       { value: new THREE.Vector2(8.0, 6.0) },
-    uNumFrames:  { value: 48.0 },
-    uMaxFlowUv:  { value: 0.065 },
-    uRedNeonPos: { value: heroNeonPosVec },
-    uRedFlicker: { value: 1.0 },
+    uPlumeTex:    { value: steamAtlases.plumeTex },
+    uFlowTex:     { value: steamAtlases.flowTex },
+    uLoaded:      { value: 0.0 },
+    uGrid:        { value: new THREE.Vector2(8.0, 6.0) },
+    uNumFrames:   { value: 48.0 },
+    uMaxFlowUv:   { value: 0.065 },
+    uIsChimney:   { value: 0.0 },
+    uRain:        { value: 0.0 },
+    uNight:       { value: 0.0 },
+    uRedNeonPos:  { value: heroNeonPosVec },
+    uRedFlicker:  { value: 1.0 },
+    uCyanNeonPos: { value: heroCyanPosVec },
   };
-  const steamLayer = createPlumeLayerMesh(Math.max(1, steamInstances.length), basePlane, steamUniforms, 3);
+  const steamLayer = createPlumeLayerMesh(Math.max(1, steamInstances.length), basePlane, steamUniforms, 8);
   root.add(steamLayer.mesh);
 
-  // --- 1B. Towering Red-and-White Skyline Smokestacks (True 3D Downwind Plane + Angled Depth Layer) ---
+  // --- 1B. Skyline Smokestacks (renderOrder 6) ---
   const chimneyInstances = [];
   for (let i = 0; i < chimneyEmitters.length; i++) {
     const em = chimneyEmitters[i];
@@ -452,65 +463,44 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     const wBase = 23.5 * dFactor * (sc / 1.40);
     const hBase = 21.5 * dFactor * (sc / 1.40);
     const dark = em.dark ?? 0.26;
-    // Map emitter darkness (0.22 heavy soot -> 0.36 paler distant haze) to brightness & overcast sky blend
     const bright = 0.88 + (dark - 0.22) * 1.15;
     const haze = Math.max(0.0, Math.min(0.45, ((em.dist || 38) - 32.0) / 60.0 + (dark - 0.24) * 0.7));
     const baseOpacity = Math.max(0.62, Math.min(0.95, 0.94 - haze * 0.45));
     const seed = hash1(i * 41.9 + 7.3);
 
-    // Primary downwind billowing plume plane
     chimneyInstances.push({
-      em,
-      w: wBase,
-      h: hBase,
-      yBias: -0.65 * dFactor,
-      yawOffset: 0.0,
-      anchorU: 0.13,
-      anchorV: 0.91,
-      flipU: 0.0,
+      em, w: wBase, h: hBase, yBias: -0.65 * dFactor, yawOffset: 0.0,
+      anchorU: 0.13, anchorV: 0.91, flipU: 0.0,
       fps: (5.6 + 1.4 * seed) / Math.max(0.85, Math.min(1.3, sc / 1.35)),
-      phase: seed * 48.0,
-      opacity: baseOpacity,
-      bright,
-      haze,
-      redBounce: 0.0,
-      camD2: 0,
+      phase: seed * 48.0, opacity: baseOpacity, bright, haze, camD2: 0,
     });
-
-    // Crossed angled volumetric fullness layer (+22 deg around stack axis -> genuine 3D mass from all walk angles)
     chimneyInstances.push({
-      em,
-      w: wBase * 1.06,
-      h: hBase * 0.95,
-      yBias: -0.55 * dFactor,
-      yawOffset: 0.36,
-      anchorU: 0.13,
-      anchorV: 0.91,
-      flipU: 0.0,
+      em, w: wBase * 1.06, h: hBase * 0.95, yBias: -0.55 * dFactor, yawOffset: 0.36,
+      anchorU: 0.13, anchorV: 0.91, flipU: 0.0,
       fps: (4.6 + 1.2 * hash1(i * 53.1)) / Math.max(0.85, Math.min(1.3, sc / 1.35)),
-      phase: (seed * 48.0 + 21.0) % 48.0,
-      opacity: baseOpacity * 0.36,
-      bright: bright * 0.94,
-      haze: Math.min(0.55, haze + 0.08),
-      redBounce: 0.0,
-      camD2: 0,
+      phase: (seed * 48.0 + 21.0) % 48.0, opacity: baseOpacity * 0.36, bright: bright * 0.94,
+      haze: Math.min(0.55, haze + 0.08), camD2: 0,
     });
   }
 
   const chimneyUniforms = {
-    uPlumeTex:   { value: chimneyAtlases.plumeTex },
-    uFlowTex:    { value: chimneyAtlases.flowTex },
-    uLoaded:     { value: 0.0 },
-    uGrid:       { value: new THREE.Vector2(8.0, 6.0) },
-    uNumFrames:  { value: 48.0 },
-    uMaxFlowUv:  { value: 0.065 },
-    uRedNeonPos: { value: heroNeonPosVec },
-    uRedFlicker: { value: 1.0 },
+    uPlumeTex:    { value: chimneyAtlases.plumeTex },
+    uFlowTex:     { value: chimneyAtlases.flowTex },
+    uLoaded:      { value: 0.0 },
+    uGrid:        { value: new THREE.Vector2(8.0, 6.0) },
+    uNumFrames:   { value: 48.0 },
+    uMaxFlowUv:   { value: 0.065 },
+    uIsChimney:   { value: 1.0 },
+    uRain:        { value: 0.0 },
+    uNight:       { value: 0.0 },
+    uRedNeonPos:  { value: heroNeonPosVec },
+    uRedFlicker:  { value: 1.0 },
+    uCyanNeonPos: { value: heroCyanPosVec },
   };
-  const chimneyLayer = createPlumeLayerMesh(Math.max(1, chimneyInstances.length), basePlane, chimneyUniforms, 2);
+  const chimneyLayer = createPlumeLayerMesh(Math.max(1, chimneyInstances.length), basePlane, chimneyUniforms, 6);
   root.add(chimneyLayer.mesh);
 
-  // --- 2. Wire Sparks + Electrical Arcs + Neon Halos + Aviation Beacons + Dust Motes ---
+  // --- 2. Wire Sparks + Electrical Arcs + Neon Light Pools + Dock Work-Lights + Ship Lights + Splashes + Beacons ---
   const density = isMobile ? 0.75 : 1.0;
   const sparksPerEmitter = Math.round(36 * density);
   const sparkSystems = sparkEmitters.map((em, ei) => {
@@ -532,6 +522,11 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     return (sys.rngState & 0xFFFFFF) / 0x1000000;
   }
 
+  let rainTarget = false;
+  let nightTarget = false;
+  let rainFactor = 0.0;
+  let nightFactor = 0.0;
+
   function triggerArcBurst(sys) {
     const em = sys.em;
     const isSmall = em.id === "spark_dock_arm";
@@ -540,7 +535,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     const [ox, oy, oz] = em.pos;
 
     sys.arcAge = 0;
-    sys.arcDur = 0.12 + nextRand(sys) * 0.09;
+    sys.arcDur = 0.12 + nextRand(sys) * 0.10;
 
     const nBurst = Math.max(14, Math.floor((0.65 + 0.35 * nextRand(sys)) * sys.sparks.length));
     let spawned = 0;
@@ -564,18 +559,23 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       spawned++;
     }
 
-    if (!sys.doublePopQueued && nextRand(sys) < 0.42) {
+    // Notify puddle flash + 3D spatial audio crackle!
+    bladeRunner.notifySparkFlash(em.pos, pScale * (1.0 + 0.4 * rainFactor));
+    if (onSparkArc) onSparkArc(em.pos, pScale);
+
+    // Rain causes wires to short-circuit noticeably more frequently!
+    const rainRateBoost = 1.0 + 0.72 * rainFactor;
+    if (!sys.doublePopQueued && nextRand(sys) < (0.42 + 0.18 * rainFactor)) {
       sys.doublePopQueued = true;
-      sys.nextBurstIn = 0.16 + nextRand(sys) * 0.22;
+      sys.nextBurstIn = 0.15 + nextRand(sys) * 0.22;
     } else {
       sys.doublePopQueued = false;
-      const rate = em.rate || 1.0;
+      const rate = (em.rate || 1.0) * rainRateBoost;
       sys.nextBurstIn = (2.0 + nextRand(sys) * 3.8) / rate;
     }
   }
 
-  // Subtle ambient floating yard ember & sunlit dust specks
-  const moteCount = Math.round(56 * density);
+  const moteCount = Math.round(52 * density);
   const motes = [];
   for (let i = 0; i < moteCount; i++) {
     const seed = 70000 + i * 4.91;
@@ -590,7 +590,8 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     });
   }
 
-  const maxGlow = sparkSystems.length * (sparksPerEmitter + 3) + neonEmitters.length * 2 + beaconEmitters.length * 2 + motes.length + 16;
+  // Headroom for sparks + boosted night neon light pools + dock work lights + ship strobes + rain splashes + drips + beacons + motes
+  const maxGlow = sparkSystems.length * (sparksPerEmitter + 4) + neonEmitters.length * 4 + beaconEmitters.length * 2 + motes.length + 180;
   const glowGeo = new THREE.InstancedBufferGeometry();
   glowGeo.index = sparkPlane.index;
   glowGeo.attributes.position = sparkPlane.attributes.position;
@@ -620,7 +621,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     side: THREE.DoubleSide,
   });
   const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-  glowMesh.renderOrder = 4;
+  glowMesh.renderOrder = 11;
   glowMesh.frustumCulled = false;
   root.add(glowMesh);
 
@@ -630,6 +631,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
 
   let enabled = true;
   let simTime = 0;
+  let lastRedFlick = 1.0;
 
   function update(dtRaw, camera) {
     if (!enabled) return;
@@ -637,19 +639,33 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     simTime += dt;
     const t = simTime;
 
+    // Smooth cinematic crossfade for Rain & Night Blade Runner buttons (~0.65s transition!)
+    const ramp = Math.min(1.0, dt * 2.4);
+    rainFactor  += ((rainTarget  ? 1.0 : 0.0) - rainFactor)  * ramp;
+    nightFactor += ((nightTarget ? 1.0 : 0.0) - nightFactor) * ramp;
+    if (Math.abs(rainFactor  - (rainTarget  ? 1 : 0)) < 0.002) rainFactor  = rainTarget  ? 1 : 0;
+    if (Math.abs(nightFactor - (nightTarget ? 1 : 0)) < 0.002) nightFactor = nightTarget ? 1 : 0;
+
     if (steamReady && steamFade < 1.0) steamFade = Math.min(1.0, steamFade + dt * 2.8);
     if (chimneyReady && chimneyFade < 1.0) chimneyFade = Math.min(1.0, chimneyFade + dt * 2.8);
 
     const heroRedFlick = heroRedNeon ? neonFlicker(t, 1.37) : 1.0;
+    lastRedFlick = heroRedFlick;
+
     steamUniforms.uLoaded.value = steamFade;
+    steamUniforms.uRain.value = rainFactor;
+    steamUniforms.uNight.value = nightFactor;
     steamUniforms.uRedFlicker.value = heroRedFlick;
+
     chimneyUniforms.uLoaded.value = chimneyFade;
+    chimneyUniforms.uRain.value = rainFactor;
+    chimneyUniforms.uNight.value = nightFactor;
     chimneyUniforms.uRedFlicker.value = heroRedFlick;
 
     if (camera) camera.getWorldPosition(camWorldPos);
     const cx = camWorldPos.x, cy = camWorldPos.y, cz = camWorldPos.z;
 
-    // --- 1A. Update Ground Steam Plumes (Cylindrical vertical-axis billboard -> 360° solid parallax!) ---
+    // --- 1A. Update Ground Steam Plumes ---
     for (let i = 0; i < steamInstances.length; i++) {
       const st = steamInstances[i];
       const [ox, oy, oz] = st.em.pos;
@@ -661,19 +677,17 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     for (let k = 0; k < steamOrder.length; k++) {
       const st = steamInstances[steamOrder[k]];
       const [ox, oy, oz] = st.em.pos;
-      // Horizontal vector from plume toward camera -> right = up (0,1,0) x toCamHoriz = (toCamZ, 0, -toCamX)
       let tx = cx - ox, tz = cz - oz;
       const tLen = Math.hypot(tx, tz) || 1.0;
       tx /= tLen; tz /= tLen;
-      const rx = tz, rz = -tx; // camera-facing horizontal right (points +clockwise around yard!)
+      const rx = tz, rz = -tx;
 
-      // Push secondary depth layer slightly behind primary along view ray for true layered 3D thickness
       const px = ox - tx * st.depthOff;
       const py = oy + st.yBias;
       const pz = oz - tz * st.depthOff;
 
       const i3 = k * 3, i4 = k * 4;
-      steamLayer.originArr[i3]     = px;       steamLayer.originArr[i3 + 1] = py;   steamLayer.originArr[i3 + 2] = pz;
+      steamLayer.originArr[i3]     = px;        steamLayer.originArr[i3 + 1] = py;   steamLayer.originArr[i3 + 2] = pz;
       steamLayer.axisXArr[i3]      = rx * st.w; steamLayer.axisXArr[i3 + 1] = 0.0;  steamLayer.axisXArr[i3 + 2]  = rz * st.w;
       steamLayer.axisYArr[i3]      = 0.0;       steamLayer.axisYArr[i3 + 1] = st.h; steamLayer.axisYArr[i3 + 2]  = 0.0;
       steamLayer.anchorArr[i4]     = st.anchorU;
@@ -692,7 +706,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     steamLayer.anchorAttr.needsUpdate = true;
     steamLayer.styleAttr.needsUpdate = true;
 
-    // --- 1B. Update Skyline Smokestacks (Oriented along real 3D prevailing downwind vector!) ---
+    // --- 1B. Update Skyline Smokestacks ---
     for (let i = 0; i < chimneyInstances.length; i++) {
       const ch = chimneyInstances[i];
       const [ox, oy, oz] = ch.em.pos;
@@ -705,14 +719,12 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       const ch = chimneyInstances[chimneyOrder[k]];
       const [ox, oy, oz] = ch.em.pos;
       const [wx0, , wz0] = ch.em.wind;
-      // Apply subtle yaw offset for crossed volumetric fullness layer
       const cyaw = Math.cos(ch.yawOffset), syaw = Math.sin(ch.yawOffset);
       let wx = wx0 * cyaw - wz0 * syaw;
       let wz = wx0 * syaw + wz0 * cyaw;
       const wLen = Math.hypot(wx, wz) || 1.0;
       wx /= wLen; wz /= wLen;
 
-      // Guard against edge-on viewing if user flies all the way around a stack: smoothly blend toward camera right
       let tx = cx - ox, tz = cz - oz;
       const tLen = Math.hypot(tx, tz) || 1.0;
       tx /= tLen; tz /= tLen;
@@ -748,10 +760,10 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     chimneyLayer.anchorAttr.needsUpdate = true;
     chimneyLayer.styleAttr.needsUpdate = true;
 
-    // --- 2. Update Wire Sparks, Electrical Arcs, Flickering Neon Signs, Beacons & Motes ---
+    // --- 2. Shared Additive Glow Buffer (Sparks, Neon Pools, Ships, Splashes, Drips, Beacons, Motes) ---
     let gcnt = 0;
     const pushGlow = (x, y, z, dx, dy, dz, w, h, alpha, r, g, b, mode) => {
-      if (gcnt >= maxGlow || alpha < 0.006) return;
+      if (gcnt >= maxGlow || alpha < 0.004) return;
       const i3 = gcnt * 3, i4 = gcnt * 4;
       gPosArr[i3] = x; gPosArr[i3 + 1] = y; gPosArr[i3 + 2] = z;
       gDirArr[i3] = dx; gDirArr[i3 + 1] = dy; gDirArr[i3 + 2] = dz;
@@ -760,7 +772,17 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       gcnt++;
     };
 
+    // Update Blade Runner Rain, Puddles, Cables, Spinners, Drips & Splashes!
+    bladeRunner.update(dt, t, camera, {
+      rain: rainFactor,
+      night: nightFactor,
+      redFlicker: heroRedFlick,
+      pushGlow,
+    });
+
+    // Wire Sparks & Electric Arcs (brighter & punchier in Night Blade Runner & Rain!)
     const drag = Math.exp(-1.12 * dt);
+    const sparkBoost = 1.0 + 0.35 * nightFactor + 0.15 * rainFactor;
     for (let si = 0; si < sparkSystems.length; si++) {
       const sys = sparkSystems[si];
       sys.nextBurstIn -= dt;
@@ -774,11 +796,11 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
         sys.arcAge += dt;
         const k = 1.0 - sys.arcAge / sys.arcDur;
         const jitter = 0.65 + 0.35 * Math.abs(Math.sin(t * 145 + si * 7));
-        const fl = k * jitter;
+        const fl = k * jitter * sparkBoost;
         const jx = Math.sin(t * 210 + si) * 0.06 * pScale;
         const jy = Math.cos(t * 185 + si) * 0.06 * pScale;
-        pushGlow(ox + jx, oy + jy, oz, 0, 0, 0, 0.36 * pScale, 0.36 * pScale, 0.95 * fl, 0.85, 0.96, 1.0, 1.0);
-        pushGlow(ox, oy, oz, 0, 0, 0, 2.1 * pScale, 2.1 * pScale, 0.32 * fl, 0.35, 0.72, 1.0, 1.0);
+        pushGlow(ox + jx, oy + jy, oz, 0, 0, 0, 0.38 * pScale, 0.38 * pScale, Math.min(1.0, 0.95 * fl), 0.85, 0.96, 1.0, 1.0);
+        pushGlow(ox, oy, oz, 0, 0, 0, (2.2 + 1.8 * nightFactor) * pScale, (2.2 + 1.8 * nightFactor) * pScale, Math.min(0.65, 0.34 * fl), 0.32, 0.74, 1.0, 1.0);
       }
 
       for (let j = 0; j < sys.sparks.length; j++) {
@@ -814,23 +836,39 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
           const k = (u - 0.65) / 0.35;
           cr = 1.0 - 0.35 * k; cg = 0.36 - 0.28 * k; cb = 0.06 - 0.05 * k;
         }
-        const alpha = (1.0 - smoothstep(0.55, 1.0, u)) * 0.95;
+        const alpha = (1.0 - smoothstep(0.55, 1.0, u)) * 0.96;
         const len = Math.max(sp.width * 1.6, sp.width + spd * 0.055);
         pushGlow(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, len, alpha, cr, cg, cb, 0.0);
       }
     }
 
-    // Flickering Neon Signs (subtle aged fluorescent ballast halo)
+    // Flickering Neon Signs -> subtle in Day, BLAZING atmospheric neon halos & color-wash pools in Night Blade Runner!
     for (let i = 0; i < neonEmitters.length; i++) {
       const em = neonEmitters[i];
       const [ox, oy, oz] = em.pos;
       const flick = em.id === "neon_right_red" ? heroRedFlick : neonFlicker(t, i * 2.17 + 0.8);
       const col = em.color || [1.0, 0.25, 0.2];
       const sz = em.size || 1.3;
-      pushGlow(ox, oy, oz, 0, 0, 0, sz * 1.15, sz * 2.4, 0.12 * flick, col[0], col[1], col[2], 1.0);
+      // Core tube glow (blazes bright right over the darkened sign in Night Blade Runner!)
+      const coreAlpha = (0.12 + 0.62 * nightFactor + 0.08 * rainFactor) * flick;
+      pushGlow(ox, oy, oz, 0, 0, 0, sz * (1.1 + 0.45 * nightFactor), sz * (2.4 + 0.7 * nightFactor), coreAlpha, col[0], col[1], col[2], 1.0);
+      // Wide misty atmospheric neon wash illuminating nearby rainy air & structures at night!
+      if (nightFactor > 0.02) {
+        pushGlow(ox, oy, oz, 0, 0, 0, sz * 5.2, sz * 6.5, 0.24 * nightFactor * flick, col[0], col[1], col[2], 1.0);
+      }
     }
 
-    // Skyline Aircraft Warning Beacons (slow crisp crimson strobes)
+    // Subtle Central Loading Dock Night Work-Lights (cool cyan terminal glow + warm amber hazard lamp)
+    if (nightFactor > 0.02) {
+      const dockPulse = 0.88 + 0.12 * Math.sin(t * 2.4);
+      // Cyan control console glow on central dock platform
+      pushGlow(-1.4, -0.65, -6.2, 0, 0, 0, 2.8, 2.2, 0.24 * nightFactor * dockPulse, 0.14, 0.88, 1.0, 1.0);
+      pushGlow( 1.2, -0.55, -6.5, 0, 0, 0, 2.4, 2.0, 0.20 * nightFactor * dockPulse, 0.14, 0.88, 1.0, 1.0);
+      // Warm amber industrial flood wash near central steps
+      pushGlow( 0.0, -1.35, -4.8, 0, 0, 0, 5.2, 3.6, 0.14 * nightFactor, 1.0, 0.54, 0.16, 1.0);
+    }
+
+    // Skyline Aircraft Warning Beacons (crimson strobes shine dramatically at night!)
     for (let i = 0; i < beaconEmitters.length; i++) {
       const em = beaconEmitters[i];
       const [ox, oy, oz] = em.pos;
@@ -838,12 +876,12 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       let pulse = 0.04;
       if (cycle < 0.14) pulse = smoothstep(0.0, 0.05, cycle);
       else if (cycle < 0.38) pulse = 1.0 - smoothstep(0.14, 0.38, cycle);
-      const sz = (em.size || 0.9) * (0.8 + 0.35 * pulse);
-      pushGlow(ox, oy, oz, 0, 0, 0, sz * 1.1, sz * 1.1, 0.92 * pulse, 1.0, 0.16, 0.10, 1.0);
-      pushGlow(ox, oy, oz, 0, 0, 0, sz * 3.8, sz * 3.8, 0.24 * pulse, 1.0, 0.08, 0.04, 1.0);
+      const sz = (em.size || 0.9) * (0.8 + 0.35 * pulse) * (1.0 + 0.35 * nightFactor);
+      pushGlow(ox, oy, oz, 0, 0, 0, sz * 1.15, sz * 1.15, Math.min(1.0, (0.92 + 0.25 * nightFactor) * pulse), 1.0, 0.14, 0.10, 1.0);
+      pushGlow(ox, oy, oz, 0, 0, 0, sz * (3.8 + 2.4 * nightFactor), sz * (3.8 + 2.4 * nightFactor), (0.24 + 0.22 * nightFactor) * pulse, 1.0, 0.08, 0.04, 1.0);
     }
 
-    // Subtle floating yard ember & sunlit dust specks
+    // Subtle floating yard ember & mist dust specks
     for (let i = 0; i < motes.length; i++) {
       const m = motes[i];
       const age = ((t / m.life) + m.phase) % 1.0;
@@ -854,9 +892,9 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       const fade = smoothstep(0, 0.15, age) * (1 - smoothstep(0.75, 1, age));
       if (m.isEmber) {
         const gl = 0.75 + 0.25 * Math.sin(t * 9.0 + m.seed);
-        pushGlow(x, y, z, 0, 0, 0, m.size, m.size, fade * 0.58 * gl, 1.0, 0.46, 0.12, 1.0);
+        pushGlow(x, y, z, 0, 0, 0, m.size, m.size, fade * (0.58 + 0.32 * nightFactor) * gl, 1.0, 0.44, 0.12, 1.0);
       } else {
-        pushGlow(x, y, z, 0, 0, 0, m.size, m.size, fade * 0.14, 0.78, 0.80, 0.78, 1.0);
+        pushGlow(x, y, z, 0, 0, 0, m.size, m.size, fade * 0.12 * (1.0 - nightFactor * 0.5), 0.78, 0.80, 0.78, 1.0);
       }
     }
 
@@ -875,8 +913,20 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       enabled = !!v;
       root.visible = enabled;
     },
+    get rainEnabled() { return rainTarget; },
+    setRain(v) { rainTarget = !!v; },
+    get nightEnabled() { return nightTarget; },
+    setNight(v) { nightTarget = !!v; },
+    get rainFactor() { return rainFactor; },
+    get nightFactor() { return nightFactor; },
+    get redFlicker() { return lastRedFlick; },
+    get closestShipPos() { return bladeRunner.closestShipPos; },
+    get simTime() { return simTime; },
     get steamCount() { return steamInstances.length; },
     get chimneyCount() { return chimneyInstances.length; },
+    get cableCount() { return bladeRunner.cableCount; },
+    get shipCount() { return bladeRunner.shipCount; },
+    get rainCount() { return bladeRunner.rainCount; },
     get maxGlow() { return maxGlow; },
   };
 }

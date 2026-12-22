@@ -39,9 +39,13 @@
       background: var(--panel); border: 1px solid var(--line); color: var(--text);
       padding: 6px 10px; font: 500 11px inherit; cursor: pointer;
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      transition: border-color 0.2s, color 0.2s, background 0.2s, box-shadow 0.2s;
     }
     .tools button:hover { border-color: var(--accent); color: var(--accent); }
     .tools button.on { border-color: var(--accent); color: var(--accent); background: rgba(255, 170, 0, 0.14); }
+    .tools button.on-rain { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.16); box-shadow: 0 0 12px rgba(56, 189, 248, 0.22); }
+    .tools button.on-night { border-color: #ff3358; color: #ff7a93; background: rgba(255, 51, 88, 0.18); box-shadow: 0 0 14px rgba(255, 51, 88, 0.28); }
+    .tools button.on-audio { border-color: #34d399; color: #6ee7b7; background: rgba(52, 211, 153, 0.15); }
 
     .loading {
       position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
@@ -94,8 +98,11 @@
     @media (pointer: coarse), (max-width: 760px) {
       .keys { display: none; }
       .touch-pad { display: flex; }
+      .wtitle { max-width: 48vw; padding: 5px 8px; }
       .wtitle b { font-size: 11px; }
       .wtitle span { font-size: 9px; }
+      .tools { gap: 4px; }
+      .tools button { padding: 5px 7px; font-size: 10px; }
     }
   </style>
   <script type="importmap">
@@ -119,6 +126,9 @@
     </div>
     <div class="tools">
       <button id="bFx" type="button" class="on" hidden title="Toggle live animated smoke, wire sparks, neon flicker and beacons">FX: LIVE</button>
+      <button id="bRain" type="button" hidden title="Toggle rain, wet reflective concrete puddles with ripples, dripping pipes and swaying cables">RAIN</button>
+      <button id="bNight" type="button" hidden title="Toggle Night Blade Runner atmosphere with glowing wet neon puddles, storm sky and patrolling Spinners">NIGHT BLADERUNNER</button>
+      <button id="bAudio" type="button" hidden title="Toggle 3D spatial binaural soundscape (rain, steam vents, wire sparks, passing Spinners)">3D AUDIO</button>
       <button id="bReset" type="button">Reset view</button>
       <button id="bFull" type="button">Fullscreen</button>
     </div>
@@ -144,7 +154,8 @@
   <script type="module">
     import * as THREE from "three";
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=3.0";
+    import { createCyberDockFX } from "./fx-engine.js?v=4.0";
+    import { createSpatialAudio } from "./audio-engine.js?v=1.0";
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -216,12 +227,24 @@
     bindElev("dnBtn", -1);
 
     let fxEngine = null;
+    let spatialAudio = null;
     let lastFrameT = performance.now();
     renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameT) / 1000));
       lastFrameT = now;
       controls.update(rig, camera);
-      if (fxEngine) fxEngine.update(dt, camera);
+      if (fxEngine) {
+        fxEngine.update(dt, camera);
+        if (spatialAudio && spatialAudio.enabled) {
+          spatialAudio.update(dt, fxEngine.simTime, camera, {
+            rain: fxEngine.rainFactor,
+            night: fxEngine.nightFactor,
+            redFlicker: fxEngine.redFlicker,
+            closestShipPos: fxEngine.closestShipPos,
+            fxEnabled: fxEngine.enabled,
+          });
+        }
+      }
       renderer.render(scene, camera);
     });
 
@@ -239,27 +262,77 @@
       const m = new THREE.Matrix4().set(...meta.matrix.flat());
       const baseDir = new URL("./", new URL(worldUrl, location.href)).href;
 
-      // Mount 60 FPS GLSL volumetric FX engine + invisible 3D depth occluder (ZERO Spark re-sort!)
+      // Mount 60 FPS 3D-fluid + Blade Runner Rain/Night FX engine + 3D spatial audio + high-res depth occluder
       if (meta.fx) {
         try {
           const [fxRes, depthRes] = await Promise.all([
             fetch(new URL(meta.fx, baseDir).href + "?t=" + Date.now()),
-            meta.depth ? fetch(new URL(meta.depth, baseDir).href + "?v=2").catch(() => null) : Promise.resolve(null),
+            meta.depth ? fetch(new URL(meta.depth, baseDir).href + "?v=3").catch(() => null) : Promise.resolve(null),
           ]);
           if (fxRes.ok) {
             const fxConfig = await fxRes.json();
             const depthBuffer = (depthRes && depthRes.ok) ? await depthRes.arrayBuffer() : null;
-            fxEngine = createCyberDockFX(fxConfig, { isMobile, depthBuffer, baseDir });
+            spatialAudio = createSpatialAudio(fxConfig);
+            fxEngine = createCyberDockFX(fxConfig, {
+              isMobile,
+              depthBuffer,
+              baseDir,
+              onSparkArc: (pos, intensity) => {
+                if (spatialAudio && spatialAudio.enabled) spatialAudio.triggerSpark(pos, intensity);
+              },
+            });
             scene.add(fxEngine.root);
             window.splatkit.fx = fxEngine;
-            const bFx = $("bFx");
+            window.splatkit.audio = spatialAudio;
+
+            const bFx = $("bFx"), bRain = $("bRain"), bNight = $("bNight"), bAudio = $("bAudio");
             bFx.hidden = false;
-            bFx.onclick = () => {
-              const next = !fxEngine.enabled;
-              fxEngine.setEnabled(next);
-              bFx.classList.toggle("on", next);
-              bFx.textContent = next ? "FX: LIVE" : "FX: OFF";
+            bRain.hidden = false;
+            bNight.hidden = false;
+            bAudio.hidden = false;
+
+            const syncButtons = () => {
+              bFx.classList.toggle("on", fxEngine.enabled);
+              bFx.textContent = fxEngine.enabled ? "FX: LIVE" : "FX: OFF";
+              bRain.classList.toggle("on-rain", fxEngine.rainEnabled);
+              bRain.textContent = fxEngine.rainEnabled ? "RAIN: ON" : "RAIN";
+              bNight.classList.toggle("on-night", fxEngine.nightEnabled);
+              bNight.textContent = fxEngine.nightEnabled ? "NIGHT BLADERUNNER: ON" : "NIGHT BLADERUNNER";
+              bAudio.classList.toggle("on-audio", spatialAudio.enabled);
+              bAudio.textContent = spatialAudio.enabled ? "3D AUDIO: ON" : "3D AUDIO";
             };
+
+            bFx.onclick = () => {
+              fxEngine.setEnabled(!fxEngine.enabled);
+              syncButtons();
+            };
+            bRain.onclick = () => {
+              if (!fxEngine.enabled) fxEngine.setEnabled(true);
+              fxEngine.setRain(!fxEngine.rainEnabled);
+              syncButtons();
+            };
+            bNight.onclick = () => {
+              if (!fxEngine.enabled) fxEngine.setEnabled(true);
+              const nextNight = !fxEngine.nightEnabled;
+              fxEngine.setNight(nextNight);
+              // Entering Night Blade Runner automatically enables rain & wet neon puddles for instant full Blade Runner!
+              if (nextNight && !fxEngine.rainEnabled) fxEngine.setRain(true);
+              syncButtons();
+            };
+            bAudio.onclick = async () => {
+              await spatialAudio.setEnabled(!spatialAudio.enabled);
+              syncButtons();
+            };
+
+            // Support optional URL mode presets (?mode=rain or ?mode=bladerunner)
+            const presetMode = (params.get("mode") || "").toLowerCase();
+            if (presetMode === "rain") {
+              fxEngine.setRain(true);
+            } else if (presetMode === "bladerunner" || presetMode === "night") {
+              fxEngine.setRain(true);
+              fxEngine.setNight(true);
+            }
+            syncButtons();
           }
         } catch (fxErr) {
           console.warn("FX load skipped:", fxErr);
