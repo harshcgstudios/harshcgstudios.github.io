@@ -807,11 +807,26 @@ export function createBlizzardFX(fxConfig, {
     root.add(cableMesh);
   }
 
-  // --- PASS 1C: OVERHEAD WIRE SPARKS + ANIMATED GLOW/SPARKLE HALOS ON REAL 3D SCENE SIGNS & WINDOWS (renderOrder 12) ---
-  const sparksPerEmitter = isMobile ? 22 : 32;
+  // --- PASS 1C: OVERHEAD WIRE SPARKS WITH REAL 3D DEPTH-MAP & GROUND BOUNCE PHYSICS (renderOrder 12) ---
+  const dView = depthBuffer ? new DataView(depthBuffer) : null;
+  const dW = dView ? dView.getUint16(0, true) : 0;
+  const dH = dView ? dView.getUint16(2, true) : 0;
+  const dGrid = depthBuffer ? new Float32Array(depthBuffer, 4, dW * dH) : null;
+  const sampleSceneDepth = (x, y, z) => {
+    if (!dGrid) return 999.0;
+    const r = Math.hypot(x, y, z);
+    if (r < 0.05) return 999.0;
+    const az = Math.atan2(x, -z);
+    const el = Math.asin(Math.max(-1.0, Math.min(1.0, y / r)));
+    const gx = Math.floor((((az / (Math.PI * 2) + 0.5) * dW) % dW + dW) % dW);
+    const gy = Math.max(0, Math.min(dH - 1, Math.floor((0.5 - el / Math.PI) * dH)));
+    return dGrid[gy * dW + gx];
+  };
+
+  const sparksPerEmitter = isMobile ? 26 : 38;
   const sparkSystems = sparkEmitters.map((em, ei) => ({
     em, ei,
-    sparks: Array.from({ length: sparksPerEmitter }, () => ({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, width: 0.036 })),
+    sparks: Array.from({ length: sparksPerEmitter }, () => ({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, width: 0.036, bounces: 0, hitFlash: 0, hitX: 0, hitY: 0, hitZ: 0 })),
     arcAge: 99, arcDur: 0.15,
     nextBurstIn: 0.8 + ei * 0.85 + hash1(ei * 71.3) * 1.2,
     doublePopQueued: false, rngState: (ei + 1) * 918273,
@@ -820,10 +835,11 @@ export function createBlizzardFX(fxConfig, {
 
   function triggerArcBurst(sys) {
     const [ox, oy, oz] = sys.em.pos;
-    const pScale = sys.em.id === "spark_pylon_hi" ? 1.35 : 0.95;
+    const isHigh = sys.em.id === "spark_pylon_hi";
+    const pScale = isHigh ? 1.35 : 0.98;
     sys.arcAge = 0;
     sys.arcDur = 0.12 + nextRand(sys) * 0.10;
-    const nBurst = Math.max(12, Math.floor((0.60 + 0.35 * nextRand(sys)) * sys.sparks.length));
+    const nBurst = Math.max(14, Math.floor((0.62 + 0.34 * nextRand(sys)) * sys.sparks.length));
     let spawned = 0;
     for (let i = 0; i < sys.sparks.length && spawned < nBurst; i++) {
       const sp = sys.sparks[i];
@@ -835,11 +851,14 @@ export function createBlizzardFX(fxConfig, {
       sp.x = ox + (nextRand(sys) - 0.5) * 0.14 * pScale;
       sp.y = oy + (nextRand(sys) - 0.5) * 0.14 * pScale;
       sp.z = oz + (nextRand(sys) - 0.5) * 0.14 * pScale;
-      sp.vx = Math.cos(th) * Math.cos(el) * spd + 1.6;
-      sp.vy = Math.sin(el) * spd + 0.7 * pScale;
-      sp.vz = Math.sin(th) * Math.cos(el) * spd + 0.6;
-      sp.age = 0; sp.life = 0.42 + nextRand(sys) * 0.88;
-      sp.width = (0.022 + nextRand(sys) * 0.028) * Math.sqrt(pScale);
+      sp.vx = Math.cos(th) * Math.cos(el) * spd + 1.4;
+      sp.vy = Math.sin(el) * spd + 0.65 * pScale;
+      sp.vz = Math.sin(th) * Math.cos(el) * spd + 0.55;
+      sp.age = 0;
+      sp.life = (1.80 + nextRand(sys) * 1.35) * (isHigh ? 1.32 : 1.0);
+      sp.width = (0.024 + nextRand(sys) * 0.026) * Math.sqrt(pScale);
+      sp.bounces = 0;
+      sp.hitFlash = 0;
       spawned++;
     }
     if (onSparkArc) onSparkArc(sys.em.pos, pScale);
@@ -847,7 +866,7 @@ export function createBlizzardFX(fxConfig, {
 
   const extraLights = Array.isArray(blizzardLights) ? blizzardLights.slice(0, 96) : [];
   const maxAdditive =
-    sparkSystems.length * (sparksPerEmitter + 1) +
+    sparkSystems.length * (sparksPerEmitter * 2 + 1) +
     neonEmitters.length * 3 +
     beaconEmitters.length * 2 +
     extraLights.length * 2 +
@@ -1087,8 +1106,12 @@ export function createBlizzardFX(fxConfig, {
     };
 
     if (enabled) {
-      // 1. Subtle overhead viaduct wire sparks (NO central dock hub sparks!)
+      // 1. Overhead viaduct wire sparks with real 3D ground, snow & crate bounce physics!
+      const dragAir = Math.exp(-0.54 * dt);
+      const dragSnow = Math.exp(-4.2 * dt);
       for (const sys of sparkSystems) {
+        const [ox, oy, oz] = sys.em.pos;
+        const pScale = sys.em.id === "spark_pylon_hi" ? 1.35 : 0.98;
         sys.arcAge += dt;
         sys.nextBurstIn -= dt;
         if (sys.nextBurstIn <= 0) {
@@ -1100,22 +1123,74 @@ export function createBlizzardFX(fxConfig, {
           }
         }
         if (sys.arcAge < sys.arcDur) {
-          const [ox, oy, oz] = sys.em.pos;
           const af = Math.sin((sys.arcAge / sys.arcDur) * Math.PI);
           pushQuad(ox, oy, oz, 0, 0, 0, 0.90, 0.90, af * 0.78, 1.0, 0.72, 0.90, 1.0);
         }
-        for (const sp of sys.sparks) {
+        for (let si = 0; si < sys.sparks.length; si++) {
+          const sp = sys.sparks[si];
           if (!sp.active) continue;
           sp.age += dt;
           if (sp.age >= sp.life) { sp.active = false; continue; }
-          sp.vy -= 11.5 * dt;
-          sp.vx *= Math.pow(0.42, dt); sp.vz *= Math.pow(0.42, dt);
+
+          const prevX = sp.x, prevY = sp.y, prevZ = sp.z;
+          const prevR = Math.hypot(prevX, prevY, prevZ);
+          const prevD = (sp.age > 0.22 && sp.vy < -0.5) ? sampleSceneDepth(prevX, prevY, prevZ) : 999.0;
+
+          sp.vy -= 10.8 * dt;
+          sp.vx *= dragAir; sp.vy *= dragAir; sp.vz *= dragAir;
           sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
-          if (sp.y < floorY + 0.04) { sp.y = floorY + 0.04; sp.vy = Math.abs(sp.vy) * 0.36; sp.vx *= 0.6; sp.vz *= 0.6; }
+
+          const hitFloor = sp.y < floorY + 0.055;
+          let hitObj = false;
+          if (!hitFloor && sp.age > 0.24 && sp.vy < -0.55 && sp.y < oy - 0.65) {
+            const curR = Math.hypot(sp.x, sp.y, sp.z);
+            const curD = sampleSceneDepth(sp.x, sp.y, sp.z);
+            if (prevR < prevD - 0.03 && curR >= curD - 0.08 && curD < 48.0) {
+              hitObj = true;
+            }
+          }
+
+          if (hitFloor || hitObj) {
+            if (hitFloor) {
+              sp.y = floorY + 0.055;
+            } else {
+              sp.x = prevX; sp.y = prevY + 0.035; sp.z = prevZ;
+            }
+            if (sp.vy < -0.65 && sp.bounces < 4) {
+              const restit = 0.30 + 0.20 * nextRand(sys);
+              const scatter = 1.6 + 0.85 * Math.min(2.4, Math.abs(sp.vy) * 0.24);
+              sp.vy = Math.abs(sp.vy) * restit;
+              sp.vx = sp.vx * 0.62 + (nextRand(sys) - 0.5) * scatter;
+              sp.vz = sp.vz * 0.62 + (nextRand(sys) - 0.5) * scatter;
+              sp.bounces++;
+              sp.hitFlash = 0.075;
+              sp.hitX = sp.x; sp.hitY = sp.y; sp.hitZ = sp.z;
+            } else {
+              sp.vy = 0;
+              sp.vx *= dragSnow;
+              sp.vz *= dragSnow;
+            }
+          }
+
+          if (sp.hitFlash > 0) {
+            sp.hitFlash = Math.max(0, sp.hitFlash - dt);
+            const hf = sp.hitFlash / 0.075;
+            const sz = (0.14 + 0.14 * hf) * pScale;
+            pushQuad(sp.hitX, sp.hitY, sp.hitZ, 0, 0, 0, sz, sz, hf * 0.78, 1.0, 1.0, 0.86, 0.48);
+          }
+
           const t = sp.age / sp.life;
-          const fade = Math.pow(1.0 - t, 1.45);
+          const fade = Math.max(0.0, 1.0 - Math.max(0.0, (t - 0.66) / 0.34));
           const spd = Math.hypot(sp.vx, sp.vy, sp.vz);
-          pushQuad(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, Math.max(0.05, spd * 0.048), fade * 0.88, 0.0, 1.0, 0.82 - t * 0.42, 0.50 - t * 0.42);
+          const cr = 1.0 - Math.max(0, (t - 0.65) * 0.9);
+          const cg = Math.max(0.12, 0.92 - t * 0.72);
+          const cb = Math.max(0.02, 0.62 - t * 0.78);
+          if (spd < 0.35) {
+            const coalSz = sp.width * (1.8 + 0.35 * Math.sin(simTime * 26.0 + si));
+            pushQuad(sp.x, sp.y, sp.z, 0, 0, 0, coalSz, coalSz, fade * 0.90, 1.0, cr, cg, cb);
+          } else {
+            pushQuad(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, Math.max(0.05, spd * 0.052), fade * 0.92, 0.0, cr, cg, cb);
+          }
         }
       }
 

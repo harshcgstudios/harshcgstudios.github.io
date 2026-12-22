@@ -472,13 +472,28 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
   const chimneyLayer = createPlumeLayerMesh(Math.max(1, chimneyInstances.length), basePlane, chimneyUniforms, 6);
   root.add(chimneyLayer.mesh);
 
-  // --- 2. Wire Sparks + Electrical Arcs + Neon Halos + Rain Splashes + Drips + Beacons ---
+  // --- 2. Wire Sparks + Electrical Arcs + 3D Depth-Map & Ground Collision Physics ---
+  const dView = depthBuffer ? new DataView(depthBuffer) : null;
+  const dW = dView ? dView.getUint16(0, true) : 0;
+  const dH = dView ? dView.getUint16(2, true) : 0;
+  const dGrid = depthBuffer ? new Float32Array(depthBuffer, 4, dW * dH) : null;
+  const sampleSceneDepth = (x, y, z) => {
+    if (!dGrid) return 999.0;
+    const r = Math.hypot(x, y, z);
+    if (r < 0.05) return 999.0;
+    const az = Math.atan2(x, -z);
+    const el = Math.asin(Math.max(-1.0, Math.min(1.0, y / r)));
+    const gx = Math.floor((((az / (Math.PI * 2) + 0.5) * dW) % dW + dW) % dW);
+    const gy = Math.max(0, Math.min(dH - 1, Math.floor((0.5 - el / Math.PI) * dH)));
+    return dGrid[gy * dW + gx];
+  };
+
   const density = isMobile ? 0.75 : 1.0;
-  const sparksPerEmitter = Math.round(36 * density);
+  const sparksPerEmitter = Math.round(40 * density);
   const sparkSystems = sparkEmitters.map((em, ei) => {
     const sparks = [];
     for (let i = 0; i < sparksPerEmitter; i++) {
-      sparks.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, width: 0.04 });
+      sparks.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, width: 0.04, bounces: 0, hitFlash: 0, hitX: 0, hitY: 0, hitZ: 0 });
     }
     return {
       em, ei, sparks,
@@ -521,11 +536,13 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       sp.y = oy + (nextRand(sys) - 0.5) * 0.10 * pScale;
       sp.z = oz + (nextRand(sys) - 0.5) * 0.14 * pScale;
       sp.vx = Math.cos(theta) * ce * spd;
-      sp.vy = Math.sin(elev) * spd + 0.9 * pScale;
+      sp.vy = Math.sin(elev) * spd + 0.75 * pScale;
       sp.vz = Math.sin(theta) * ce * spd;
       sp.age = 0;
-      sp.life = (0.55 + nextRand(sys) * 1.15) * (isHigh ? 1.35 : 1.0);
-      sp.width = (0.026 + nextRand(sys) * 0.024) * pScale;
+      sp.life = (1.75 + nextRand(sys) * 1.35) * (isHigh ? 1.32 : isSmall ? 0.85 : 1.0);
+      sp.width = (0.025 + nextRand(sys) * 0.022) * pScale;
+      sp.bounces = 0;
+      sp.hitFlash = 0;
       spawned++;
     }
 
@@ -557,7 +574,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     });
   }
 
-  const maxGlow = sparkSystems.length * (sparksPerEmitter + 4) + neonEmitters.length * 3 + beaconEmitters.length * 2 + motes.length + 140;
+  const maxGlow = sparkSystems.length * (sparksPerEmitter * 2 + 4) + neonEmitters.length * 3 + beaconEmitters.length * 2 + motes.length + 140;
   const glowGeo = new THREE.InstancedBufferGeometry();
   glowGeo.index = sparkPlane.index;
   glowGeo.attributes.position = sparkPlane.attributes.position;
@@ -742,7 +759,8 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       pushGlow,
     });
 
-    const drag = Math.exp(-1.12 * dt);
+    const dragAir = Math.exp(-0.54 * dt);
+    const dragGround = Math.exp(-3.4 * dt);
     const sparkBoost = 1.0 + 0.15 * rainFactor;
     for (let si = 0; si < sparkSystems.length; si++) {
       const sys = sparkSystems[si];
@@ -769,37 +787,77 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
         if (!sp.active) continue;
         sp.age += dt;
         if (sp.age >= sp.life) { sp.active = false; continue; }
-        sp.vy -= 9.8 * dt;
-        sp.vx *= drag; sp.vy *= drag; sp.vz *= drag;
+
+        const prevX = sp.x, prevY = sp.y, prevZ = sp.z;
+        const prevR = Math.hypot(prevX, prevY, prevZ);
+        const prevD = (sp.age > 0.22 && sp.vy < -0.5) ? sampleSceneDepth(prevX, prevY, prevZ) : 999.0;
+
+        sp.vy -= 10.6 * dt;
+        sp.vx *= dragAir; sp.vy *= dragAir; sp.vz *= dragAir;
         sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
 
-        if (sp.y < floorY + 0.06) {
-          sp.y = floorY + 0.06;
-          if (sp.vy < -0.45) {
-            sp.vy = -sp.vy * 0.36;
-            sp.vx *= 0.62;
-            sp.vz *= 0.62;
-          } else {
-            sp.vy = 0; sp.vx *= 0.45; sp.vz *= 0.45;
+        // 1) Real 3D crate/dock/pipe collision via 360x180 depth map, or 2) Yard ground collision!
+        const hitFloor = sp.y < floorY + 0.055;
+        let hitObj = false;
+        if (!hitFloor && sp.age > 0.24 && sp.vy < -0.55 && sp.y < oy - 0.65) {
+          const curR = Math.hypot(sp.x, sp.y, sp.z);
+          const curD = sampleSceneDepth(sp.x, sp.y, sp.z);
+          if (prevR < prevD - 0.03 && curR >= curD - 0.08 && curD < 48.0) {
+            hitObj = true;
           }
+        }
+
+        if (hitFloor || hitObj) {
+          if (hitFloor) {
+            sp.y = floorY + 0.055;
+          } else {
+            sp.x = prevX; sp.y = prevY + 0.035; sp.z = prevZ;
+          }
+          if (sp.vy < -0.65 && sp.bounces < 4) {
+            const restit = 0.34 + 0.22 * nextRand(sys);
+            const scatter = 1.8 + 0.9 * Math.min(2.5, Math.abs(sp.vy) * 0.25);
+            sp.vy = Math.abs(sp.vy) * restit;
+            sp.vx = sp.vx * 0.64 + (nextRand(sys) - 0.5) * scatter;
+            sp.vz = sp.vz * 0.64 + (nextRand(sys) - 0.5) * scatter;
+            sp.bounces++;
+            sp.hitFlash = 0.075;
+            sp.hitX = sp.x; sp.hitY = sp.y; sp.hitZ = sp.z;
+          } else {
+            sp.vy = 0;
+            sp.vx *= dragGround;
+            sp.vz *= dragGround;
+          }
+        }
+
+        if (sp.hitFlash > 0) {
+          sp.hitFlash = Math.max(0, sp.hitFlash - dt);
+          const hf = sp.hitFlash / 0.075;
+          const sz = (0.14 + 0.14 * hf) * pScale;
+          pushGlow(sp.hitX, sp.hitY, sp.hitZ, 0, 0, 0, sz, sz, hf * 0.78, 1.0, 0.86, 0.48, 1.0);
         }
 
         const u = sp.age / sp.life;
         const spd = Math.hypot(sp.vx, sp.vy, sp.vz);
         let cr, cg, cb;
-        if (u < 0.25) {
-          const k = u / 0.25;
-          cr = 1.0; cg = 0.98 - 0.16 * k; cb = 0.88 - 0.58 * k;
-        } else if (u < 0.65) {
-          const k = (u - 0.25) / 0.40;
-          cr = 1.0; cg = 0.82 - 0.46 * k; cb = 0.30 - 0.24 * k;
+        if (u < 0.22) {
+          const k = u / 0.22;
+          cr = 1.0; cg = 0.98 - 0.14 * k; cb = 0.90 - 0.55 * k;
+        } else if (u < 0.68) {
+          const k = (u - 0.22) / 0.46;
+          cr = 1.0; cg = 0.84 - 0.46 * k; cb = 0.35 - 0.28 * k;
         } else {
-          const k = (u - 0.65) / 0.35;
-          cr = 1.0 - 0.35 * k; cg = 0.36 - 0.28 * k; cb = 0.06 - 0.05 * k;
+          const k = (u - 0.68) / 0.32;
+          cr = 1.0 - 0.32 * k; cg = 0.38 - 0.28 * k; cb = 0.07 - 0.06 * k;
         }
-        const alpha = (1.0 - smoothstep(0.55, 1.0, u)) * 0.96;
-        const len = Math.max(sp.width * 1.6, sp.width + spd * 0.055);
-        pushGlow(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, len, alpha, cr, cg, cb, 0.0);
+        const alpha = (1.0 - smoothstep(0.68, 1.0, u)) * 0.96;
+        if (spd < 0.35) {
+          // Glowing cooling ember resting/skittering on the ground or crate!
+          const coalSz = sp.width * (1.8 + 0.4 * Math.sin(t * 28.0 + j));
+          pushGlow(sp.x, sp.y, sp.z, 0, 0, 0, coalSz, coalSz, alpha * 0.92, cr, cg, cb, 1.0);
+        } else {
+          const len = Math.max(sp.width * 1.8, sp.width + spd * 0.052);
+          pushGlow(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, len, alpha, cr, cg, cb, 0.0);
+        }
       }
     }
 
