@@ -1,11 +1,11 @@
 // Procedural 3D Spatial Web Audio Engine (HRTF) for Cyber-Dock 360°
 // ZERO external audio file downloads! Pure Web Audio API synthesis:
 //  - Camera-synced 3D HRTF AudioListener (head orientation + walking distance attenuation)
+//  - Ambient industrial wind & distant factory bed
 //  - 3D positional pressurized steam hiss at hero exhaust pipes
 //  - 3D positional high-voltage wire spark snaps & crackles synced to live visual arcs
-//  - Stereo multi-band rain patter on wet concrete + distant rolling storm thunder
-//  - 3D positional patrolling Blade Runner Spinner turbine hum gliding overhead
-//  - Subtle Blade Runner night sub-atmosphere pad + 3D neon transformer buzz
+//  - Stereo multi-band rain patter on wet concrete + occasional distant rolling storm thunder
+//  - 3D positional red neon transformer hum
 
 import * as THREE from "three";
 
@@ -34,7 +34,6 @@ function createNoiseBuffer(ctx, seconds = 3.0, color = "white") {
         out[i] = w * 0.6;
       }
     }
-    // Crossfade end -> start over 256 samples for 100% click-free infinite loop
     const fade = 256;
     for (let i = 0; i < fade; i++) {
       const k = i / fade;
@@ -61,16 +60,6 @@ function makePanner(ctx, pos, { refDistance = 4.0, maxDistance = 90.0, rolloffFa
   return p;
 }
 
-function setPannerPos(p, x, y, z, t) {
-  if (p.positionX) {
-    p.positionX.setTargetAtTime(x, t, 0.04);
-    p.positionY.setTargetAtTime(y, t, 0.04);
-    p.positionZ.setTargetAtTime(z, t, 0.04);
-  } else if (p.setPosition) {
-    p.setPosition(x, y, z);
-  }
-}
-
 export function createSpatialAudio(fxConfig) {
   const emitters = Array.isArray(fxConfig?.emitters) ? fxConfig.emitters : [];
   const findPos = (id, fb) => {
@@ -91,11 +80,7 @@ export function createSpatialAudio(fxConfig) {
   let rainPatterGain = null;
   let windGain = null;
   let windFilter = null;
-  let nightPadGain = null;
-  let nightFilter = null;
   let neonHumGain = null;
-  let shipGain = null;
-  let shipPanner = null;
   let steamGains = [];
 
   let active = false;
@@ -129,7 +114,6 @@ export function createSpatialAudio(fxConfig) {
       return src;
     };
 
-    // 1. Ambient industrial wind & distant megacity bed
     const windSrc = startLoop(brownBuf, 0.9);
     windFilter = ctx.createBiquadFilter();
     windFilter.type = "bandpass";
@@ -139,7 +123,6 @@ export function createSpatialAudio(fxConfig) {
     windGain.gain.value = 0.14;
     windSrc.connect(windFilter).connect(windGain).connect(masterGain);
 
-    // 2. Stereo Rain on Concrete (body wash) + High-Frequency Rain Patter on Metal
     const rainBodySrc = startLoop(pinkBuf, 1.0);
     const rainBodyFlt = ctx.createBiquadFilter();
     rainBodyFlt.type = "bandpass";
@@ -160,7 +143,6 @@ export function createSpatialAudio(fxConfig) {
     rainPatterGain.gain.value = 0.0001;
     rainPatSrc.connect(rainPatHp).connect(rainPatLp).connect(rainPatterGain).connect(masterGain);
 
-    // 3. 3D Positional Pressurized Steam Vents (HRTF binaural!)
     const steamSpecs = [
       { pos: heroRightPos, freq: 1550, q: 1.4, gain: 0.24 },
       { pos: heroLeftPos,  freq: 1320, q: 1.2, gain: 0.20 },
@@ -178,26 +160,6 @@ export function createSpatialAudio(fxConfig) {
       return g;
     });
 
-    // 4. Subtle Blade Runner Night Analog Sub-Pad (warm heavily-filtered Vangelis C2 + G2 drone!)
-    nightFilter = ctx.createBiquadFilter();
-    nightFilter.type = "lowpass";
-    nightFilter.frequency.value = 210;
-    nightFilter.Q.value = 2.4;
-    nightPadGain = ctx.createGain();
-    nightPadGain.gain.value = 0.0001;
-    nightFilter.connect(nightPadGain).connect(masterGain);
-
-    [65.41, 65.72, 98.0, 130.81].forEach((hz, idx) => {
-      const osc = ctx.createOscillator();
-      osc.type = idx < 2 ? "sawtooth" : "triangle";
-      osc.frequency.value = hz;
-      const og = ctx.createGain();
-      og.gain.value = idx < 2 ? 0.14 : 0.08;
-      osc.connect(og).connect(nightFilter);
-      osc.start();
-    });
-
-    // 5. 3D Positional Red Neon Sign Transformer Buzz
     const neonOsc = ctx.createOscillator();
     neonOsc.type = "sawtooth";
     neonOsc.frequency.value = 120;
@@ -210,30 +172,6 @@ export function createSpatialAudio(fxConfig) {
     const neonPanner = makePanner(ctx, redNeonPos, { refDistance: 2.5, maxDistance: 22, rolloffFactor: 1.6 });
     neonOsc.connect(neonFlt).connect(neonHumGain).connect(neonPanner).connect(masterGain);
     neonOsc.start();
-
-    // 6. 3D Positional Patrolling Spinner Low Turbine Drone (tracks closest ship in 3D!)
-    shipPanner = makePanner(ctx, [34, 20, 0], { refDistance: 12.0, maxDistance: 120, rolloffFactor: 1.1 });
-    const shipFlt = ctx.createBiquadFilter();
-    shipFlt.type = "lowpass";
-    shipFlt.frequency.value = 240;
-    shipFlt.Q.value = 1.6;
-    shipGain = ctx.createGain();
-    shipGain.gain.value = 0.0001;
-    shipFlt.connect(shipGain).connect(shipPanner).connect(masterGain);
-
-    [76.0, 114.2].forEach((hz, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.value = hz;
-      const g = ctx.createGain();
-      g.gain.value = i === 0 ? 0.24 : 0.12;
-      osc.connect(g).connect(shipFlt);
-      osc.start();
-    });
-    const shipJet = startLoop(brownBuf, 0.75);
-    const shipJetG = ctx.createGain();
-    shipJetG.gain.value = 0.28;
-    shipJet.connect(shipJetG).connect(shipFlt);
   }
 
   function triggerThunder() {
@@ -255,14 +193,12 @@ export function createSpatialAudio(fxConfig) {
     src.stop(now + 4.0);
   }
 
-  // Trigger instant 3D positional high-voltage spark snap + sizzle at exact wire junction coordinates!
   function triggerSpark(pos, intensity = 1.0) {
     if (!ctx || !active || !whiteBuf) return;
     const now = ctx.currentTime;
     const panner = makePanner(ctx, pos, { refDistance: 4.5, maxDistance: 55, rolloffFactor: 1.3 });
     panner.connect(masterGain);
 
-    // Primary sharp electrical snap + brief metallic crackle tail
     const src = ctx.createBufferSource();
     src.buffer = whiteBuf;
     src.playbackRate.value = 1.2 + Math.random() * 0.4;
@@ -309,11 +245,10 @@ export function createSpatialAudio(fxConfig) {
     }
   }
 
-  function update(dt, t, camera, { rain = 0, night = 0, redFlicker = 1, closestShipPos = null, fxEnabled = true } = {}) {
+  function update(dt, t, camera, { rain = 0, redFlicker = 1, fxEnabled = true } = {}) {
     if (!ctx || !active) return;
     const now = ctx.currentTime;
 
-    // 1. Sync 3D AudioListener pose directly to Three.js camera!
     if (camera) {
       camera.getWorldPosition(camPos);
       camera.getWorldQuaternion(camQuat);
@@ -337,16 +272,13 @@ export function createSpatialAudio(fxConfig) {
     }
 
     const fxMul = fxEnabled ? 1.0 : 0.0;
-    // Dynamic wind gusts
     const gust = 0.72 + 0.28 * Math.sin(t * 0.34) + 0.15 * Math.cos(t * 0.77);
     windFilter.frequency.setTargetAtTime(175 + 95 * rain + 60 * gust, now, 0.15);
     windGain.gain.setTargetAtTime((0.12 + 0.08 * rain) * gust * fxMul, now, 0.15);
 
-    // Rain wash & delicate metal roof patter
     rainBodyGain.gain.setTargetAtTime(0.32 * rain * fxMul, now, 0.18);
     rainPatterGain.gain.setTargetAtTime(0.085 * rain * fxMul, now, 0.18);
 
-    // Occasional soft distant rolling thunder during rain
     if (rain > 0.45 && fxEnabled) {
       thunderCooldown -= dt;
       if (thunderCooldown <= 0) {
@@ -355,21 +287,10 @@ export function createSpatialAudio(fxConfig) {
       }
     }
 
-    // Blade Runner midnight synth pad + neon ballast hum
-    nightPadGain.gain.setTargetAtTime(0.11 * night * fxMul, now, 0.25);
-    nightFilter.frequency.setTargetAtTime(175 + 85 * (0.5 + 0.5 * Math.sin(t * 0.21)), now, 0.2);
-    neonHumGain.gain.setTargetAtTime((0.02 + 0.04 * night) * redFlicker * fxMul, now, 0.05);
+    neonHumGain.gain.setTargetAtTime(0.022 * redFlicker * fxMul, now, 0.05);
 
-    // Steam vents fade down if FX toggled off
     for (let i = 0; i < steamGains.length; i++) {
       steamGains[i].gain.setTargetAtTime((i === 0 ? 0.26 : 0.21) * fxMul, now, 0.15);
-    }
-
-    // Patrolling distant Spinner turbine drone glides overhead in 3D during Night Blade Runner!
-    const shipAmp = night * fxMul;
-    shipGain.gain.setTargetAtTime(0.34 * shipAmp, now, 0.2);
-    if (closestShipPos && shipPanner) {
-      setPannerPos(shipPanner, closestShipPos.x, closestShipPos.y, closestShipPos.z, now);
     }
   }
 
