@@ -144,7 +144,7 @@
   <script type="module">
     import * as THREE from "three";
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=2.0";
+    import { createCyberDockFX } from "./fx-engine.js?v=3.0";
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -249,7 +249,7 @@
           if (fxRes.ok) {
             const fxConfig = await fxRes.json();
             const depthBuffer = (depthRes && depthRes.ok) ? await depthRes.arrayBuffer() : null;
-            fxEngine = createCyberDockFX(fxConfig, { isMobile, depthBuffer });
+            fxEngine = createCyberDockFX(fxConfig, { isMobile, depthBuffer, baseDir });
             scene.add(fxEngine.root);
             window.splatkit.fx = fxEngine;
             const bFx = $("bFx");
