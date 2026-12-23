@@ -13,7 +13,7 @@
 //   - Fine diagonal 3D twilight rain streaks + wind-swaying overhead cables + bouncing wire sparks & embers
 
 import * as THREE from "three";
-import { createLiveSparkingWires } from "./fx-live-wires.js?v=2";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=3";
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;

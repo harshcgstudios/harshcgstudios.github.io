@@ -1280,52 +1280,52 @@
       "id": "wire_pink_sign_right",
       "anchor": [
         9.96,
-        2.70,
+        2.52,
         5.02
       ],
-      "length": 2.65,
-      "radius": 0.072,
-      "sway": 0.68,
-      "freq": 1.42,
-      "rate": 1.65
+      "length": 2.45,
+      "radius": 0.021,
+      "sway": 0.44,
+      "freq": 1.55,
+      "rate": 1.60
     },
     {
       "id": "wire_front_right_rail",
       "anchor": [
         7.42,
-        0.35,
+        0.10,
         -13.35
       ],
-      "length": 2.25,
-      "radius": 0.076,
-      "sway": 0.62,
-      "freq": 1.52,
-      "rate": 1.55
+      "length": 1.85,
+      "radius": 0.020,
+      "sway": 0.36,
+      "freq": 1.68,
+      "rate": 1.50
     },
     {
       "id": "wire_front_left_rail",
       "anchor": [
         -7.28,
-        0.50,
+        0.18,
         -11.15
       ],
-      "length": 2.15,
-      "radius": 0.072,
-      "sway": 0.58,
-      "freq": 1.64,
-      "rate": 1.50
+      "length": 1.75,
+      "radius": 0.019,
+      "sway": 0.34,
+      "freq": 1.78,
+      "rate": 1.45
     },
     {
       "id": "wire_left_viaduct",
       "anchor": [
         -10.48,
-        2.90,
+        2.68,
         1.32
       ],
-      "length": 2.65,
-      "radius": 0.072,
-      "sway": 0.66,
-      "freq": 1.38,
+      "length": 2.45,
+      "radius": 0.021,
+      "sway": 0.42,
+      "freq": 1.48,
       "rate": 1.55
     }
   ],

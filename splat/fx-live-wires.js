@@ -325,10 +325,13 @@ export function createLiveSparkingWires(fxConfig, {
 
       for (let s = 0; s <= SEGS; s++) {
         const u = s / SEGS;
-        const flex = Math.pow(u, 1.55);
-        const whip = Math.sin(u * Math.PI * 1.45 - t * w.freq * 1.6 + w.phase) * 0.14 * u * u;
-        const offX = (w.wx * gWind + w.px * gPerp) * w.sway * flex + w.px * whip + w.kickX * flex;
-        const offZ = (w.wz * gWind + w.pz * gPerp) * w.sway * flex + w.pz * whip + w.kickZ * flex;
+        const flex = Math.pow(u, 1.50);
+        // Natural relaxed S-bend coil memory (real snapped cable never hangs like a rigid straight stick!)
+        const kink = Math.sin(u * Math.PI * 1.85 + w.phase * 0.7) * 0.16 * Math.pow(u, 0.9);
+        const kink2 = Math.cos(u * Math.PI * 1.15 + w.phase * 1.3) * 0.11 * u;
+        const whip = Math.sin(u * Math.PI * 1.65 - t * w.freq * 1.7 + w.phase) * 0.12 * u * u;
+        const offX = (w.wx * gWind + w.px * gPerp) * w.sway * flex + w.px * (whip + kink) + w.wx * kink2 + w.kickX * flex;
+        const offZ = (w.wz * gWind + w.pz * gPerp) * w.sway * flex + w.pz * (whip + kink) + w.wz * kink2 + w.kickZ * flex;
         const horizMag = Math.hypot(offX, offZ);
         const lift = Math.min(w.len * 0.24, (horizMag * horizMag) / (2.0 * w.len));
         const cx = ax + offX;
@@ -346,7 +349,7 @@ export function createLiveSparkingWires(fxConfig, {
         const vl = Math.hypot(vx, vz) || 1.0;
         vx /= vl; vz /= vl;
         const rx = vz, rz = -vx;
-        const rad = w.radius * (1.0 - 0.16 * u);
+        const rad = w.radius * (1.0 - 0.28 * u);
 
         const i0 = (vBase + s * 2) * 3;
         posArr[i0]     = cx - rx * rad; posArr[i0 + 1] = cy; posArr[i0 + 2] = cz - rz * rad;
@@ -375,9 +378,9 @@ export function createLiveSparkingWires(fxConfig, {
         }
       }
 
-      // Constant glowing live incandescent copper cut-tip + erratic electric crackle core
-      const buzz = 0.50 + 0.50 * Math.pow(0.5 + 0.5 * Math.sin(t * 47.0 + wi * 7.3), 2.0);
-      pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 0.24, 0.24, 0.78 * buzz, 1.0, 1.0, 0.80, 0.36);
+      // Constant subtle hot cut-tip ember + erratic electric crackle bursts right at the swaying wire tip
+      const buzz = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 47.0 + wi * 7.3), 2.0);
+      pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 0.18, 0.18, 0.72 * buzz, 1.0, 1.0, 0.80, 0.36);
 
       if (w.arcAge < w.arcDur) {
         const af = Math.sin((w.arcAge / w.arcDur) * Math.PI);

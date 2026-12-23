@@ -14,7 +14,7 @@
 
 import * as THREE from "three";
 import { createWeatherFX } from "./fx-weather.js?v=3.0";
-import { createLiveSparkingWires } from "./fx-live-wires.js?v=2";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=3";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
