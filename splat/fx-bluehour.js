@@ -293,13 +293,18 @@ const SPARK_FRAG = /* glsl */ `
       float halo = pow(max(0.0, 1.0 - sqrt(d2)), 2.35);
       intens = (halo + core) * vAlpha;
       c = mix(vColor, vec3(1.0, 0.98, 0.96), clamp(core * 0.48, 0.0, 1.0));
-    } else {
+    } else if (vMode < 2.5) {
       // Wide Blade Runner anamorphic horizontal streak flare on hero neon & sodium floodlights!
       float hRay = exp(-abs(p.y) * 16.0) * exp(-abs(p.x) * 1.9);
       float vRay = exp(-abs(p.x) * 16.0) * exp(-abs(p.y) * 3.4);
       float core = exp(-d2 * 11.0);
       intens = (core * 0.85 + hRay * 0.72 + vRay * 0.30) * vAlpha;
       c = mix(vColor, vec3(1.0, 0.98, 1.0), clamp(core * 0.65, 0.0, 1.0));
+    } else {
+      // Silky rainy-night atmospheric mist bloom around glowing neon signboards (ZERO white hotspot, preserves crisp text!)
+      float mist = pow(max(0.0, 1.0 - d2), 2.4) * exp(-d2 * 1.35);
+      intens = mist * vAlpha;
+      c = vColor;
     }
     if (uLinearOut > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.2));
     gl_FragColor = vec4(c * intens, intens);
@@ -750,6 +755,7 @@ export function createBluehourFX(fxConfig, {
 
   // 2. FOUR Flickering Volumetric Viaduct Floodlight Posts (anchored directly to the actual steel lamp heads!)
   const viaductLampsCfg = Array.isArray(fxConfig?.viaduct_lamps) ? fxConfig.viaduct_lamps : [];
+  const signGlowsCfg = Array.isArray(fxConfig?.sign_glows) ? fxConfig.sign_glows : [];
   const downAxis = new THREE.Vector3(0, -1, 0);
   const viaductLamps = viaductLampsCfg.map((cfg, idx) => {
     const p0 = new THREE.Vector3(...cfg.pos);
@@ -1300,6 +1306,16 @@ export function createBluehourFX(fxConfig, {
           pushQuad(vl.pos.x, vl.pos.y, vl.pos.z, 0, 0, 0, 0.65, 0.65, Math.min(0.95, 0.78 * fl), 1.0, vl.color[0], vl.color[1], vl.color[2]);
           pushQuad(vl.pos.x, vl.pos.y, vl.pos.z, 0, 0, 0, 1.45, 0.36, Math.min(0.55, 0.38 * fl), 2.0, vl.color[0], vl.color[1], vl.color[2]);
         }
+      }
+
+      // Soft, natural rainy-mist atmospheric glow halos hugging each neon signboard (never washes out lettering!)
+      for (let gi = 0; gi < signGlowsCfg.length; gi++) {
+        const sg = signGlowsCfg[gi];
+        const [gx, gy, gz] = sg.pos;
+        const [cr, cg, cb] = sg.color;
+        const flk = 0.72 + 0.28 * cyberpunkNeonFlicker(simTime, 3.1 + gi * 1.93, sg.flicker ?? 0.6);
+        const a = (sg.alpha || 0.26) * flk;
+        pushQuad(gx, gy, gz, 0, 0, 0, sg.w || 4.5, sg.h || 5.0, a, 3.0, cr, cg, cb);
       }
 
       // Subtle high-altitude distant Blade Runner flying spinner traffic (twin red taillights + pale cyan headlight)
