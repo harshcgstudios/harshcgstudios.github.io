@@ -377,13 +377,13 @@
   <script type="module">
     import * as THREE from "three";
     import { SplatMesh, SparkControls, SparkRenderer } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=6.0";
+    import { createCyberDockFX } from "./fx-engine.js?v=7.0";
     import { createSpatialAudio } from "./audio-engine.js?v=7.0";
-    import { createBlizzardFX } from "./fx-blizzard.js?v=7.0";
+    import { createBlizzardFX } from "./fx-blizzard.js?v=8.0";
     import { createBlizzardAudio } from "./audio-blizzard.js?v=9.0";
-    import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
+    import { createBluehourFX } from "./fx-bluehour.js?v=3.1";
     import { createBluehourAudio } from "./audio-bluehour.js?v=2.2";
-    import { createOrangeFX } from "./fx-orange.js?v=2.1";
+    import { createOrangeFX } from "./fx-orange.js?v=3.0";
     import { createOrangeAudio } from "./audio-orange.js?v=2.0";
 
     const $ = (id) => document.getElementById(id);
@@ -479,11 +479,11 @@
     };
 
     const MODE_INFO = {
-      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk",    envBtn: null,     sub: "3DGS Walkable Environment · Volumetric Steam, Sparks & Blade Runner Score" },
-      orange:   { kind: "orange",   title: "Cyber-Dock · Mars Dust Storm",   envBtn: null,     sub: "3DGS Walkable Environment · Martian Dust, Smoke, Sparks & Geiger Audio" },
-      blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard",   envBtn: "ICE FX", sub: "3DGS Walkable Environment · 3D Icicles, Heavy Snow, Flares & Howling Wind" },
-      rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",  sub: "3DGS Walkable Environment · Reflective Puddles, Lightning & 3D Thunder" },
-      day:      { kind: "day",      title: "Cyber-Dock · Daytime Industrial",envBtn: null,     sub: "3DGS Master (1 Concept Image · 16 hrs) · Volumetric Smoke & Sparks" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk",    envBtn: "RAIN FX", sub: "3DGS Walkable Environment · Searchlight Spinners, Floodlights, Wet Puddles & Score" },
+      orange:   { kind: "orange",   title: "Cyber-Dock · Mars Dust Storm",   envBtn: "HEAT",    sub: "3DGS Walkable Environment · Far-Skyline Heat Mirage, Live Wires & Geiger Audio" },
+      blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard",   envBtn: "ICE FX",  sub: "3DGS Walkable Environment · 3D Icicles, Heavy Snow, Flares & Howling Wind" },
+      rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",   sub: "3DGS Walkable Environment · Reflective Puddles, Lightning & 3D Thunder" },
+      day:      { kind: "day",      title: "Cyber-Dock · Daytime Industrial",envBtn: null,      sub: "3DGS Master (1 Concept Image · 16 hrs) · Volumetric Smoke & Live Rail Wires" },
     };
 
     const metas = {};
@@ -495,8 +495,8 @@
     let activeMode = "bluehour";
     let loadedKind = null;
     let fxEnabled = true;
-    // Keep Dusk Pass-2 flicker OFF and Orange Pass-2 shimmer OFF (razor-sharp native 3DGS + live 3D FX & audio!)
-    let envFxOn = { rain: true, bluehour: false, orange: false, blizzard: true };
+    // All clean Post-Pass FX enabled: Dusk wet puddles + rotating dock lamps + viaduct floodlights, Mars far-skyline heat mirage, Blizzard snow/ice, Storm rain!
+    let envFxOn = { rain: true, bluehour: true, orange: true, blizzard: true };
     let audioDesired = true;
     let musicDesired = true;
     let entered = false;

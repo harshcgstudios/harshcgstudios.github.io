@@ -164,40 +164,6 @@
       "dark": 0.3
     },
     {
-      "id": "stack_center_l",
-      "kind": "chimney",
-      "pos": [
-        -7.259,
-        6.172,
-        -36.159
-      ],
-      "dist": 37.39,
-      "wind": [
-        0.9804,
-        0.0,
-        -0.1968
-      ],
-      "scale": 1.1,
-      "dark": 0.36
-    },
-    {
-      "id": "stack_center_r",
-      "kind": "chimney",
-      "pos": [
-        4.884,
-        3.19,
-        -14.899
-      ],
-      "dist": 16.0,
-      "wind": [
-        0.9503,
-        0.0,
-        0.3115
-      ],
-      "scale": 1.1,
-      "dark": 0.36
-    },
-    {
       "id": "stack_right_mid",
       "kind": "chimney",
       "pos": [
@@ -632,23 +598,6 @@
       "sag": 2.5,
       "sway": 0.52,
       "radius": 0.03,
-      "dangle": false
-    },
-    {
-      "id": "cable_front_overhead",
-      "a": [
-        -28.36,
-        7.691,
-        -17.48
-      ],
-      "b": [
-        -16.184,
-        8.658,
-        -39.36
-      ],
-      "sag": 1.25,
-      "sway": 0.28,
-      "radius": 0.028,
       "dangle": false
     },
     {
@@ -1375,6 +1324,133 @@
         0.94,
         -0.2
       ]
+    }
+  ],
+  "live_wires": [
+    {
+      "id": "wire_front_left_rail",
+      "anchor": [
+        -7.36,
+        0.44,
+        -11.34
+      ],
+      "length": 1.65,
+      "radius": 0.042,
+      "sway": 0.44,
+      "freq": 1.65,
+      "rate": 1.35
+    },
+    {
+      "id": "wire_front_right_rail",
+      "anchor": [
+        7.53,
+        0.25,
+        -13.59
+      ],
+      "length": 1.75,
+      "radius": 0.045,
+      "sway": 0.48,
+      "freq": 1.48,
+      "rate": 1.30
+    },
+    {
+      "id": "wire_viaduct_right",
+      "anchor": [
+        16.24,
+        2.66,
+        -5.27
+      ],
+      "length": 2.45,
+      "radius": 0.052,
+      "sway": 0.62,
+      "freq": 1.35,
+      "rate": 1.45
+    }
+  ],
+  "viaduct_lamps": [
+    {
+      "id": "viad_lamp_right_hero",
+      "pos": [
+        4.55,
+        4.78,
+        5.75
+      ],
+      "target": [
+        1.15,
+        -2.74,
+        4.65
+      ],
+      "color": [
+        1.0,
+        0.84,
+        0.58
+      ],
+      "radius": 3.8,
+      "intensity": 0.34,
+      "flicker": 0.95
+    },
+    {
+      "id": "viad_lamp_right_mid",
+      "pos": [
+        14.95,
+        4.05,
+        -3.42
+      ],
+      "target": [
+        9.45,
+        -2.74,
+        -4.95
+      ],
+      "color": [
+        0.88,
+        0.92,
+        1.0
+      ],
+      "radius": 3.5,
+      "intensity": 0.30,
+      "flicker": 0.80
+    },
+    {
+      "id": "viad_lamp_left_mid",
+      "pos": [
+        -9.949,
+        4.752,
+        2.206
+      ],
+      "target": [
+        -5.571,
+        -2.74,
+        1.235
+      ],
+      "color": [
+        0.96,
+        0.78,
+        0.52
+      ],
+      "radius": 3.1,
+      "intensity": 0.22,
+      "flicker": 1.25
+    },
+    {
+      "id": "viad_lamp_left_hero",
+      "pos": [
+        -4.489,
+        5.473,
+        7.326
+      ],
+      "target": [
+        -2.514,
+        -2.74,
+        4.103
+      ],
+      "color": [
+        0.82,
+        0.92,
+        1.0
+      ],
+      "radius": 3.4,
+      "intensity": 0.23,
+      "flicker": 0.65
     }
   ]
 }

@@ -13,6 +13,7 @@
 //   - Fine diagonal 3D twilight rain streaks + wind-swaying overhead cables + bouncing wire sparks & embers
 
 import * as THREE from "three";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=1";
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -330,7 +331,8 @@ const POST_FRAG = /* glsl */ `
   uniform float uDusk;
   uniform float uTime;
 
-  // 8 Real 3D Dynamic Flickering Environment Lights (pos + radius, color + delta intensity)
+  // Clean, noise-free localized illumination from ONLY the 2 rotating golden dock arm lamps
+  // and 4 flickering viaduct floodlight floor pools (ZERO coarse full-screen speckle noise!)
   uniform vec4 uLightPosR[8];
   uniform vec4 uLightColI[8];
 
@@ -348,10 +350,8 @@ const POST_FRAG = /* glsl */ `
     return (rg.r + rg.g / 255.0) * MAX_DEPTH;
   }
 
-  // Fast 3-step depth-sphere intersection -> accurate 3D world position even when walked away from origin!
   bool reconstructWorldPos(vec3 rayO, vec3 rayD, out vec3 wPos, out float distOrigin) {
     float t = sampleOriginDepth(rayD);
-    // Iteratively refine ray parameter t so |rayO + t*rayD| matches origin depth map along that direction
     for (int i = 0; i < 3; i++) {
       vec3 p = rayO + rayD * t;
       float pLen = length(p);
@@ -360,7 +360,7 @@ const POST_FRAG = /* glsl */ `
     }
     wPos = rayO + rayD * t;
     distOrigin = length(wPos);
-    return distOrigin < 86.0;
+    return distOrigin < 34.0;
   }
 
   void main() {
@@ -374,35 +374,22 @@ const POST_FRAG = /* glsl */ `
       vec3 wPos;
       float dOrig;
       if (reconstructWorldPos(uCamPos, rayD, wPos, dOrig)) {
-        // Compute real 3D flickering illumination delta onto surrounding surfaces!
-        // Positive delta brightens surfaces when a neon surges or wire sparks; negative delta subtly
-        // dims nearby surfaces when a faulty neon sign momentarily blinks out!
+        // Ultra-smooth positive-only localized light pools (dock golden work lamps + viaduct floodlight targets)
+        // Smooth cubic falloff & low albedo-modulated gain keeps every 3DGS surface 100% clean & noise-free!
         vec3 addLight = vec3(0.0);
-        float dimFactor = 0.0;
-        float albedoLift = clamp(dot(col, vec3(0.35, 0.40, 0.45)) + 0.14, 0.14, 0.92);
-
-        for (int i = 0; i < 8; i++) {
+        float surfLum = clamp(dot(col, vec3(0.35, 0.40, 0.45)), 0.04, 0.65);
+        for (int i = 0; i < 6; i++) {
           vec3 lPos = uLightPosR[i].xyz;
           float rad = uLightPosR[i].w;
-          float deltaI = uLightColI[i].w;
-          if (rad <= 0.1 || abs(deltaI) < 0.002) continue;
-          vec3 toL = lPos - wPos;
-          float d = length(toL);
+          float inten = uLightColI[i].w;
+          if (rad <= 0.1 || inten <= 0.002) continue;
+          float d = length(lPos - wPos);
           if (d < rad) {
-            float att = smoothstep(rad, rad * 0.06, d);
-            att = att * att;
-            if (deltaI > 0.0) {
-              // Additive colored bounce + subtle wet rim sheen onto surrounding steel, crates & concrete!
-              addLight += uLightColI[i].rgb * (att * deltaI * (0.58 + 0.55 * albedoLift));
-            } else {
-              // Realistic voltage-drop shadow dimming right around a flickering neon/lamp when it cuts out!
-              dimFactor += att * (-deltaI) * 0.55;
-            }
+            float s = 1.0 - d / rad;
+            float att = s * s * s;
+            addLight += uLightColI[i].rgb * (att * inten * (0.28 + 0.85 * surfLum));
           }
         }
-
-        // Apply localized flicker dimming & colored spill cleanly without crushing deep darks
-        col *= (1.0 - clamp(dimFactor, 0.0, 0.48) * uDusk);
         col += addLight * uDusk;
       }
     }
@@ -559,24 +546,29 @@ const WET_FLOOR_FRAG = /* glsl */ `
       }
     }
 
-    // Extract ONLY crisp grazing-angle bright reflections over dark wet concrete (zero painted floor patches!)
-    float grazFresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.6);
-    float brightRefl = smoothstep(0.32, 0.82, max(reflCol.r, max(reflCol.g, reflCol.b)));
-    vec3 wetAdd = reflCol * brightRefl * grazFresnel * 0.28;
+    // Extract crisp grazing-angle wet puddle reflections over soaked dark concrete
+    float grazFresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.1);
+    float brightRefl = smoothstep(0.24, 0.78, max(reflCol.r, max(reflCol.g, reflCol.b)));
+    vec3 wetAdd = reflCol * brightRefl * grazFresnel * 0.42;
 
-    // 2. Crisp narrow ripple-perturbed wet glints strictly at grazing angles (zero wide color stains!)
+    // 2. Crisp ripple-perturbed wet puddle reflections:
+    //    - Vivid cyan/blue floor puddle sheen on right viaduct (matching Blade Runner ref!)
+    //    - Rich crimson/red neon reflection on left yard puddles
+    //    - Warm golden sheen from the 2 rotating dock arm work lamps & flickering viaduct streetlamps!
     vec3 spec = (
-      wetSpec(vWorldPos, V, N, vec3(12.04, 2.51, 3.82),    vec3(1.0, 0.22, 0.60), 22.0 * uNeonFlicker) * 0.22 +
-      wetSpec(vWorldPos, V, N, vec3(20.03, 3.41, -13.72),  vec3(1.0, 0.24, 0.58), 20.0 * uFarNeonFlicker) * 0.18 +
-      wetSpec(vWorldPos, V, N, vec3(-1.8, 1.1, -5.8),      vec3(1.0, 0.66, 0.24), 16.0 * uSodiumFlicker) * 0.22 +
-      wetSpec(vWorldPos, V, N, vec3(2.1, 1.1, -5.6),       vec3(1.0, 0.66, 0.24), 16.0 * uSodiumFlicker) * 0.22 +
-      wetSpec(vWorldPos, V, N, vec3(1.42, -1.69, -6.59),   vec3(0.14, 0.88, 0.96), 8.0 * uCyanPulse) * 0.18 +
-      wetSpec(vWorldPos, V, N, vec3(-9.2, 2.4, -2.6),      vec3(1.0, 0.22, 0.28), 16.0 * uLeftFlicker) * 0.18
-    ) * (0.20 + 0.80 * grazFresnel);
+      wetSpec(vWorldPos, V, N, vec3(12.04, 2.51, 3.82),    vec3(1.0, 0.18, 0.46), 34.0 * uNeonFlicker) * 0.34 +
+      wetSpec(vWorldPos, V, N, vec3(15.20, 0.55, -2.80),   vec3(0.08, 0.88, 1.0), 36.0 * uCyanPulse) * 0.40 +
+      wetSpec(vWorldPos, V, N, vec3(10.80, 0.40, 2.20),    vec3(0.08, 0.86, 1.0), 26.0 * uCyanPulse) * 0.32 +
+      wetSpec(vWorldPos, V, N, vec3(-1.75, 0.80, -6.95),   vec3(1.0, 0.70, 0.24), 28.0 * uSodiumFlicker) * 0.34 +
+      wetSpec(vWorldPos, V, N, vec3(2.05,  0.82, -6.80),   vec3(1.0, 0.70, 0.24), 28.0 * uSodiumFlicker) * 0.34 +
+      wetSpec(vWorldPos, V, N, vec3(1.42, -1.69, -6.59),   vec3(0.12, 0.92, 1.0), 14.0 * uCyanPulse) * 0.28 +
+      wetSpec(vWorldPos, V, N, vec3(-9.20, 2.40, -3.20),   vec3(1.0, 0.16, 0.22), 34.0 * uLeftFlicker) * 0.36 +
+      wetSpec(vWorldPos, V, N, vec3(5.28,  5.26,  6.64),   vec3(0.95, 0.86, 0.70), 30.0 * uNeonFlicker) * 0.26
+    ) * (0.28 + 0.72 * grazFresnel);
 
     // Subtle raindrop ring sparkle catch on wet tarmac
-    float ringSpec = length(rip) * 2.4 * grazFresnel;
-    vec3 outCol = (wetAdd + spec + vec3(0.24, 0.40, 0.66) * ringSpec * 0.12) * yard * vis;
+    float ringSpec = length(rip) * 2.8 * grazFresnel;
+    vec3 outCol = (wetAdd + spec + vec3(0.24, 0.46, 0.74) * ringSpec * 0.16) * yard * vis;
     if (max(outCol.r, max(outCol.g, outCol.b)) < 0.004) discard;
     gl_FragColor = vec4(outCol, 1.0);
   }
@@ -822,25 +814,82 @@ export function createBluehourFX(fxConfig, {
   const chimneyLayer = createPlumeLayerMesh(Math.max(1, chimneyInstances.length), basePlane, chimneyUniforms, 6);
   root.add(chimneyLayer.mesh);
 
-  // --- PASS 1D: Subtle Volumetric Sodium-Amber Floodlight Cones over the Central Dock ---
-  const coneUniformsL = { uColor: { value: new THREE.Color(1.0, 0.64, 0.22) }, uIntensity: { value: 0.16 }, uLinearOut: { value: 1.0 } };
-  const coneUniformsR = { uColor: { value: new THREE.Color(1.0, 0.64, 0.22) }, uIntensity: { value: 0.16 }, uLinearOut: { value: 1.0 } };
-  const makeLightCone = (pos, rotZ, rotX, uniforms) => {
-    const geo = new THREE.ConeGeometry(2.6, 5.2, 24, 1, true);
-    geo.translate(0, -2.6, 0);
+  // --- PASS 1D: Rotating Warm Golden Dock Work Lamps + Flickering Viaduct Floodlights + Searchlight Spinners! ---
+  const makeVolCone = (radius, height, colorArr, renderOrder = 10) => {
+    const geo = new THREE.ConeGeometry(radius, height, 28, 1, true);
+    geo.translate(0, -height * 0.5, 0);
+    const uniforms = {
+      uColor: { value: new THREE.Color(...colorArr) },
+      uIntensity: { value: 0.20 },
+      uLinearOut: { value: 1.0 },
+    };
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: CONE_VERT, fragmentShader: CONE_FRAG, uniforms,
       transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     }));
-    mesh.position.set(...pos);
-    mesh.rotation.set(rotX, 0, rotZ);
-    mesh.renderOrder = 10;
+    mesh.renderOrder = renderOrder;
     mesh.frustumCulled = false;
-    return mesh;
+    return { mesh, uniforms };
   };
-  const dockConeL = makeLightCone([-1.85, 1.05, -6.1], 0.34, 0.12, coneUniformsL);
-  const dockConeR = makeLightCone([2.15, 1.15, -5.9], -0.32, 0.10, coneUniformsR);
+
+  // 1. TWO Rotating Warm Golden-Amber Dock Work Lamps behind the central hub arms!
+  const dockLampPosL = [-1.72, 0.72, -7.25];
+  const dockLampPosR = [2.02, 0.76, -7.05];
+  const dockL = makeVolCone(2.65, 5.6, [1.0, 0.70, 0.26], 10);
+  const dockR = makeVolCone(2.65, 5.6, [1.0, 0.70, 0.26], 10);
+  dockL.mesh.position.set(...dockLampPosL);
+  dockR.mesh.position.set(...dockLampPosR);
+  const coneUniformsL = dockL.uniforms, coneUniformsR = dockR.uniforms;
+  const dockConeL = dockL.mesh, dockConeR = dockR.mesh;
   root.add(dockConeL, dockConeR);
+
+  // 2. FOUR Flickering Volumetric Viaduct Floodlight Posts (anchored directly to the actual steel lamp heads!)
+  const viaductLampsCfg = Array.isArray(fxConfig?.viaduct_lamps) ? fxConfig.viaduct_lamps : [];
+  const downAxis = new THREE.Vector3(0, -1, 0);
+  const viaductLamps = viaductLampsCfg.map((cfg, idx) => {
+    const p0 = new THREE.Vector3(...cfg.pos);
+    const pt = new THREE.Vector3(...cfg.target);
+    const vec = pt.clone().sub(p0);
+    const len = vec.length();
+    const dir = vec.clone().normalize();
+    const col = cfg.color || [0.92, 0.86, 0.72];
+    const cone = makeVolCone(cfg.radius || 3.2, len * 1.06, col, 10);
+    cone.mesh.position.copy(p0);
+    cone.mesh.quaternion.setFromUnitVectors(downAxis, dir);
+    root.add(cone.mesh);
+    return {
+      cfg, idx, pos: p0, target: pt, color: col,
+      baseInten: cfg.intensity || 0.22,
+      flickerAmt: cfg.flicker ?? 1.0,
+      seed: idx * 3.71 + 1.15,
+      cone,
+      curFlick: 1.0,
+    };
+  });
+
+  // 3. THREE Hovering / Patrolling Blade Runner Police Spinners with Sweeping Volumetric Searchlights!
+  const spinnerCraftSpec = [
+    // Hero Spinner 1: Hovering in the stormy sky above the viaduct (+38..+52 deg) just like the Blade Runner ref!
+    { id: "spinner_viad_1", azCenter: 0.74, azAmp: 0.16, azFreq: 0.085, dist: 34.0, alt: 14.5, altAmp: 0.85, scale: 1.05, beamLen: 26.0, beamRad: 3.8, sweepAmp: 0.30, sweepFreq: 0.42, phase: 0.4 },
+    // Hero Spinner 2: Distant wingman hovering nearby (+56..+68 deg) sweeping its beam through the mist!
+    { id: "spinner_viad_2", azCenter: 1.04, azAmp: 0.14, azFreq: 0.072, dist: 45.0, alt: 16.2, altAmp: 0.95, scale: 0.95, beamLen: 28.0, beamRad: 4.0, sweepAmp: 0.28, sweepFreq: 0.36, phase: 2.3 },
+    // Hero Spinner 3: Cruising slowly across the central dock skyline (-20..+18 deg) right in the default 0-deg view!
+    { id: "spinner_front",  azCenter: -0.04, azAmp: 0.30, azFreq: 0.068, dist: 42.0, alt: 15.8, altAmp: 0.90, scale: 1.00, beamLen: 27.0, beamRad: 3.8, sweepAmp: 0.34, sweepFreq: 0.46, phase: 4.1 },
+  ];
+  const hullGeo = new THREE.BoxGeometry(2.35, 0.28, 0.95);
+  const hullMat = new THREE.MeshBasicMaterial({ color: 0x0b121d, depthTest: true, depthWrite: true });
+  const heroSpinners = spinnerCraftSpec.map((sp) => {
+    const grp = new THREE.Group();
+    const hull = new THREE.Mesh(hullGeo, hullMat);
+    hull.scale.setScalar(sp.scale);
+    hull.renderOrder = 9;
+    grp.add(hull);
+    const beam = makeVolCone(sp.beamRad, sp.beamLen, [0.80, 0.92, 1.0], 10);
+    beam.mesh.position.set(0, -0.15, 0);
+    grp.add(beam.mesh);
+    root.add(grp);
+    return { sp, grp, beam };
+  });
 
   // --- PASS 1B: Swaying Dark Wet Overhead Cables ---
   const cablesCfg = Array.isArray(fxConfig?.cables) ? fxConfig.cables : [];
@@ -989,7 +1038,7 @@ export function createBluehourFX(fxConfig, {
     beaconEmitters.length * 2 +
     extraLights.length * 2 +
     spinners.length * 3 +
-    16;
+    64;
 
   const sPosArr = new Float32Array(maxAdditive * 3);
   const sDirArr = new Float32Array(maxAdditive * 3);
@@ -1015,6 +1064,14 @@ export function createBluehourFX(fxConfig, {
   sparkMesh.renderOrder = 12;
   sparkMesh.frustumCulled = false;
   root.add(sparkMesh);
+
+  // Animated hanging live-sparking wires anchored directly to the overhead viaduct rails!
+  const liveWires = createLiveSparkingWires(fxConfig, {
+    isMobile, depthBuffer, floorY,
+    baseCol: [0.03, 0.045, 0.075], rimCol: [0.22, 0.36, 0.56],
+    windDir: [0.90, 0.42], onSparkArc,
+  });
+  root.add(liveWires.group);
 
   // ==========================================================================
   // PASS 2 SCENE: 3D WORLD-SPACE FLICKERING LIGHTS + WET RIPPLE FLOOR + TWILIGHT RAIN
@@ -1093,8 +1150,8 @@ export function createBluehourFX(fxConfig, {
   postScene.add(rainMesh);
 
   let enabled = true;
-  let duskEnabled = false;
-  let duskFactor = 0.0;
+  let duskEnabled = true;
+  let duskFactor = 1.0;
   let simTime = 0;
   let lastNeonFlicker = 1.0;
   let lastLeftFlicker = 1.0;
@@ -1176,8 +1233,45 @@ export function createBluehourFX(fxConfig, {
     floorUniforms.uLeftFlicker.value = fLeftLamp;
     rainUniforms.uNeonFlicker.value = fRightNeon;
     rainUniforms.uSodiumFlicker.value = 0.5 * (fSodiumL + fSodiumR);
-    coneUniformsL.uIntensity.value = enabled ? (0.08 * fSodiumL) : 0.0;
-    coneUniformsR.uIntensity.value = enabled ? (0.08 * fSodiumR) : 0.0;
+    coneUniformsL.uIntensity.value = enabled ? (0.24 * fSodiumL) : 0.0;
+    coneUniformsR.uIntensity.value = enabled ? (0.24 * fSodiumR) : 0.0;
+    // Gently rotate & sway the 2 warm golden work lamps behind the hub arms so they illuminate & sweep the deck!
+    const swayLZ = 0.36 + Math.sin(simTime * 0.58) * 0.16;
+    const swayLX = 0.18 + Math.cos(simTime * 0.43) * 0.10;
+    const swayRZ = -0.34 + Math.sin(simTime * 0.51 + 1.8) * 0.16;
+    const swayRX = 0.16 + Math.cos(simTime * 0.39 + 1.1) * 0.10;
+    dockConeL.rotation.set(swayLX, 0, swayLZ);
+    dockConeR.rotation.set(swayRX, 0, swayRZ);
+
+    // Update the 4 flickering atmospheric viaduct floodlights (keep visible minimum floor 0.34 during flicker dips!)
+    for (const vl of viaductLamps) {
+      const flk = Math.max(0.34, cyberpunkNeonFlicker(simTime, vl.seed, vl.flickerAmt));
+      vl.curFlick = flk;
+      vl.cone.uniforms.uLinearOut.value = linFlag;
+      vl.cone.uniforms.uIntensity.value = enabled ? (vl.baseInten * flk) : 0.0;
+    }
+
+    // Update the 3 hovering Blade Runner police spinners & their sweeping volumetric searchlight cones!
+    for (const hs of heroSpinners) {
+      const sp = hs.sp;
+      const az = sp.azCenter + Math.sin(simTime * sp.azFreq + sp.phase) * sp.azAmp;
+      const alt = sp.alt + Math.sin(simTime * 0.45 + sp.phase * 1.7) * sp.altAmp;
+      const sx = Math.sin(az) * sp.dist;
+      const sz = -Math.cos(az) * sp.dist;
+      hs.grp.position.set(sx, alt, sz);
+      // Point nose along tangent of slow patrol drift
+      const daz = Math.cos(simTime * sp.azFreq + sp.phase);
+      hs.grp.rotation.set(0.04 * Math.sin(simTime * 0.7 + sp.phase), -az + (daz >= 0 ? 0 : Math.PI), 0.06 * daz);
+      // Sweep the downward volumetric searchlight beam across the rainy twilight mist!
+      hs.beam.mesh.rotation.set(
+        0.16 + Math.sin(simTime * sp.sweepFreq * 0.77 + sp.phase) * 0.14,
+        0,
+        Math.sin(simTime * sp.sweepFreq + sp.phase) * sp.sweepAmp
+      );
+      hs.beam.uniforms.uLinearOut.value = linFlag;
+      hs.beam.uniforms.uIntensity.value = enabled ? (0.34 + 0.06 * Math.sin(simTime * 3.1 + sp.phase)) : 0.0;
+      hs.grp.visible = enabled;
+    }
 
     if (steamReady) steamFade = Math.min(1.0, steamFade + dt * 2.5);
     if (chimneyReady) chimneyFade = Math.min(1.0, chimneyFade + dt * 2.5);
@@ -1188,6 +1282,7 @@ export function createBluehourFX(fxConfig, {
     if (enabled) {
       updatePlumes(steamInstances, steamLayer, false);
       updatePlumes(chimneyInstances, chimneyLayer, true);
+      liveWires.update(dt, simTime, camera, { linearOut: linFlag });
     }
 
     // Track strongest active overhead wire-arc flash so it illuminates nearby 3D surfaces in Pass 2!
@@ -1329,6 +1424,31 @@ export function createBluehourFX(fxConfig, {
         }
       }
 
+      // Glowing warm golden lamp bulbs right behind the 2 central hub arms!
+      pushQuad(dockLampPosL[0], dockLampPosL[1], dockLampPosL[2], 0, 0, 0, 0.78, 0.78, 0.82 * fSodiumL, 1.0, 1.0, 0.78, 0.36);
+      pushQuad(dockLampPosL[0], dockLampPosL[1], dockLampPosL[2], 0, 0, 0, 1.85, 0.42, 0.42 * fSodiumL, 2.0, 1.0, 0.68, 0.24);
+      pushQuad(dockLampPosR[0], dockLampPosR[1], dockLampPosR[2], 0, 0, 0, 0.78, 0.78, 0.82 * fSodiumR, 1.0, 1.0, 0.78, 0.36);
+      pushQuad(dockLampPosR[0], dockLampPosR[1], dockLampPosR[2], 0, 0, 0, 1.85, 0.42, 0.42 * fSodiumR, 2.0, 1.0, 0.68, 0.24);
+
+      // Glowing lamp faces right on the 4 viaduct streetlamp fixture heads!
+      for (const vl of viaductLamps) {
+        const fl = vl.curFlick;
+        if (fl > 0.05) {
+          pushQuad(vl.pos.x, vl.pos.y, vl.pos.z, 0, 0, 0, 0.65, 0.65, Math.min(0.95, 0.78 * fl), 1.0, vl.color[0], vl.color[1], vl.color[2]);
+          pushQuad(vl.pos.x, vl.pos.y, vl.pos.z, 0, 0, 0, 1.45, 0.36, Math.min(0.55, 0.38 * fl), 2.0, vl.color[0], vl.color[1], vl.color[2]);
+        }
+      }
+
+      // Twin red/cyan nav lights + bright downward spotlight source on the 3 hero hovering Blade Runner spinners!
+      for (let hi = 0; hi < heroSpinners.length; hi++) {
+        const hs = heroSpinners[hi];
+        const p = hs.grp.position;
+        const blink = 0.62 + 0.38 * Math.sin(simTime * 4.8 + hi * 2.3);
+        pushQuad(p.x, p.y - 0.22, p.z, 0, 0, 0, 1.15, 1.15, 0.88, 1.0, 0.85, 0.94, 1.0);
+        pushQuad(p.x - 1.1, p.y + 0.05, p.z, 0, 0, 0, 0.55, 0.55, 0.78 * blink, 1.0, 1.0, 0.16, 0.12);
+        pushQuad(p.x + 1.1, p.y + 0.05, p.z, 0, 0, 0, 0.55, 0.55, 0.72, 1.0, 0.22, 0.86, 1.0);
+      }
+
       // Subtle high-altitude distant Blade Runner flying spinner traffic (twin red taillights + pale cyan headlight)
       for (let si = 0; si < spinners.length; si++) {
         const sp = spinners[si];
@@ -1347,21 +1467,25 @@ export function createBluehourFX(fxConfig, {
     sparkGeo.instanceCount = wi;
     sPosAttr.needsUpdate = true; sDirAttr.needsUpdate = true; sSizeAttr.needsUpdate = true; sColAttr.needsUpdate = true;
 
-    // Populate the 8 REAL 3D Dynamic Flickering Environment Lights for Pass 2 world illumination!
-    // Format: delta intensity > 0 boosts colored light on surrounding splats; < 0 dims nearby surfaces when neon cuts out!
-    const setDynLight = (idx, x, y, z, r, cr, cg, cb, deltaI) => {
+    // Populate clean, noise-free localized floor/deck light pools (2 rotating golden dock lamps + 4 flickering viaduct lamp targets!)
+    const setDynLight = (idx, x, y, z, r, cr, cg, cb, inten) => {
       lightPosR[idx].set(x, y, z, r);
-      lightColI[idx].set(cr, cg, cb, deltaI);
+      lightColI[idx].set(cr, cg, cb, inten);
     };
-    // Subtle, crisp localized 3D flickering illumination around real light fixtures (never paints wide color stains!)
-    setDynLight(0, 12.04, 2.51, 3.82,   12.0, 1.0, 0.18, 0.58, (fRightNeon - 0.85) * 0.42);   // Right hero pink neon
-    setDynLight(1, 20.03, 3.41, -13.72, 14.0, 1.0, 0.20, 0.56, (fFarNeon - 0.85) * 0.40);     // Far right magenta billboard
-    setDynLight(2, -1.85, 0.85, -5.9,    9.5, 1.0, 0.64, 0.22, (fSodiumL - 0.86) * 0.38);     // Left dock sodium floodlight
-    setDynLight(3, 2.15,  0.90, -5.7,    9.5, 1.0, 0.64, 0.22, (fSodiumR - 0.86) * 0.38);     // Right dock sodium floodlight
-    setDynLight(4, 1.42, -1.69, -6.59,   4.8, 0.12, 0.88, 0.96, (fCyan - 0.85) * 0.34);       // Real right dock cyan console
-    setDynLight(5, -9.2,  2.35, -2.6,   11.5, 1.0, 0.22, 0.28, (fLeftLamp - 0.82) * 0.46);    // Faulty flickering left viaduct lamp
-    setDynLight(6, -7.2,  2.60,  4.5,   10.0, 1.0, 0.18, 0.16, fRearStrobe * 0.28);           // Rear crimson warning strobe
-    setDynLight(7, arcX,  arcY,  arcZ,   7.0, 0.85, 0.94, 1.0, bestArcI * 0.34);              // Crisp localized wire-spark pop!
+    // Moving warm golden pools on the central dock deck tracking the 2 rotating dock arm lamps!
+    setDynLight(0, -1.72 + Math.sin(swayLZ) * 2.6, -1.65, -7.25 + Math.sin(swayLX) * 2.2, 5.2, 1.0, 0.68, 0.24, fSodiumL * 0.52);
+    setDynLight(1,  2.02 + Math.sin(swayRZ) * 2.6, -1.65, -7.05 + Math.sin(swayRX) * 2.2, 5.2, 1.0, 0.68, 0.24, fSodiumR * 0.52);
+    // Flickering atmospheric floor/crate light pools directly underneath the 4 viaduct floodlight cones!
+    for (let li = 0; li < 4; li++) {
+      const vl = viaductLamps[li];
+      if (vl) {
+        setDynLight(2 + li, vl.target.x, vl.target.y + 0.9, vl.target.z, 6.2, vl.color[0], vl.color[1], vl.color[2], vl.curFlick * 0.34);
+      } else {
+        setDynLight(2 + li, 0, 0, 0, 0, 0, 0, 0, 0);
+      }
+    }
+    setDynLight(6, 0, 0, 0, 0, 0, 0, 0, 0);
+    setDynLight(7, 0, 0, 0, 0, 0, 0, 0, 0);
 
     postUniforms.uTime.value = simTime;
     postUniforms.uDusk.value = duskFactor;

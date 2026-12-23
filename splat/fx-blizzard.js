@@ -816,8 +816,8 @@ export function createBlizzardFX(fxConfig, {
 
   const steamEmitters   = emitters.filter((e) => e.kind === "steam");
   const chimneyEmitters = emitters.filter((e) => e.kind === "chimney");
-  // Keep ONLY overhead viaduct/pylon wire sparks — remove spark_dock_arm on the central hub!
-  const sparkEmitters   = emitters.filter((e) => e.kind === "spark" && e.id !== "spark_dock_arm");
+  // Sparks removed from Blizzard so heavy snow, 3D icicles & warm exhaust flares stay crisp and uncluttered!
+  const sparkEmitters   = [];
   const neonEmitters    = emitters.filter((e) => e.kind === "sign" || e.kind === "neon");
   const beaconEmitters  = emitters.filter((e) => e.kind === "beacon");
   const heroRedNeon     = neonEmitters.find((e) => e.id === "neon_right_red");

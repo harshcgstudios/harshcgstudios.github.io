@@ -14,6 +14,7 @@
 
 import * as THREE from "three";
 import { createWeatherFX } from "./fx-weather.js?v=3.0";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=1";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -610,6 +611,14 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
   glowMesh.frustumCulled = false;
   root.add(glowMesh);
 
+  // Animated hanging live-sparking wires anchored directly to the overhead viaduct rails!
+  const liveWires = createLiveSparkingWires(fxConfig, {
+    isMobile, depthBuffer, floorY,
+    baseCol: [0.045, 0.05, 0.055], rimCol: [0.28, 0.32, 0.36],
+    windDir: [0.82, 0.56], onSparkArc,
+  });
+  root.add(liveWires.group);
+
   const camWorldPos = new THREE.Vector3();
   const steamOrder = steamInstances.map((_, i) => i);
   const chimneyOrder = chimneyInstances.map((_, i) => i);
@@ -758,6 +767,7 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
       redFlicker: heroRedFlick,
       pushGlow,
     });
+    liveWires.update(dt, t, camera, { linearOut: isLinearPass });
 
     const dragAir = Math.exp(-0.54 * dt);
     const dragGround = Math.exp(-3.4 * dt);

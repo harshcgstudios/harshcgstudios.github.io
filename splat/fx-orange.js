@@ -11,6 +11,7 @@
 //   - Overhead wire sparks with real 3D ground/crate bounce physics + glowing settled embers
 
 import * as THREE from "three";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=1";
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -383,75 +384,31 @@ const ORANGE_POST_FRAG = /* glsl */ `
     float dCam, dOrig;
     reconstructWorldPos(uCamPos, rayD, wPos, dCam, dOrig);
 
-    // 1. REAL-TIME RISING THERMAL HEAT SHIMMER REFRACTION!
-    // Strictly restricted to distant skyline (> 14m) & thin exhaust vent plumes so ALL foreground crates,
-    // cables, dock & mid-ground viaduct beams stay 100% tack-sharp with zero distortion blur!
+    // 1. CLEAN, SILKY TELEPHOTO MARS HEAT MIRAGE DISTORTION ON FARAWAY BUILDINGS ONLY!
+    // Strictly depth-gated to distant skyline & far industrial towers (> 18m) so foreground crates,
+    // central dock, hub arms, and mid-ground pipes stay 100% tack-sharp with ZERO splotchiness!
     vec2 sampleUv = vUv;
-    float ventHeat = 0.0;
     if (uRad * uShimmer > 0.005) {
-      float farWeight = smoothstep(14.0, 34.0, dCam);
-      float horizBand = exp(-abs(rayD.y - 0.03) * 3.8) * 0.75 + 0.25;
+      float farWeight = smoothstep(18.0, 38.0, dCam);
+      // Target the horizon & distant refinery towers band (-4 deg to +28 deg elevation)
+      float horizBand = smoothstep(-0.07, 0.03, rayD.y) * smoothstep(0.48, 0.14, rayD.y);
+      float heatAmt = clamp(farWeight * horizBand, 0.0, 1.0) * uRad * uShimmer;
 
-      // Localized rising convection shimmer directly above the hot exhaust vents
-      for (int vi = 0; vi < 3; vi++) {
-        vec3 vp = uHotVents[vi];
-        vec3 toV = vp - uCamPos;
-        float projT = dot(toV, rayD);
-        if (projT > 2.5 && projT < dCam + 2.5) {
-          vec3 closest = uCamPos + rayD * projT;
-          float rXZ = length(closest.xz - vp.xz);
-          float hAbove = closest.y - vp.y;
-          if (hAbove > -0.4 && hAbove < 7.0) {
-            float colMask = smoothstep(1.8, 0.25, rXZ) * smoothstep(-0.4, 0.5, hAbove) * smoothstep(7.0, 1.5, hAbove);
-            ventHeat = max(ventHeat, colMask);
-          }
-        }
-      }
+      // Pure smooth rising thermal convection waves (ZERO grainy vnoise splotches!)
+      float w1 = sin(vUv.y * 46.0 - uTime * 3.8 + vUv.x * 9.0 + rayD.x * 3.0);
+      float w2 = sin(vUv.y * 82.0 - uTime * 6.4 - vUv.x * 16.0 + 1.9);
+      float w3 = cos(vUv.x * 26.0 + vUv.y * 24.0 - uTime * 2.9);
+      float wx = w1 * 0.56 + w2 * 0.28 + w3 * 0.16;
+      float wy = cos(vUv.y * 38.0 - uTime * 3.4 + vUv.x * 7.5) * 0.62 + w2 * 0.38;
 
-      float heatAmt = clamp(farWeight * horizBand * 0.75 + ventHeat * 0.75, 0.0, 1.0) * uRad * uShimmer;
-
-      // Multi-octave upward-convecting thermal refraction waves (crisp telephoto desert mirage!)
-      vec2 q1 = vec2(vUv.x * 28.0 + rayD.x * 4.5, vUv.y * 18.0 - uTime * 2.80);
-      vec2 q2 = vec2(vUv.x * 58.0 - uTime * 0.7,  vUv.y * 42.0 - uTime * 5.60);
-      float nx = (vnoise(q1) - 0.5) * 1.05 + (vnoise(q2) - 0.5) * 0.45;
-      float ny = (vnoise(q1 + vec2(19.3, 7.1)) - 0.5) * 0.80 + (vnoise(q2 + vec2(11.7, 3.3)) - 0.5) * 0.40;
-      float ventWave = sin(vUv.y * 90.0 - uTime * 14.0 + vUv.x * 20.0) * ventHeat * 0.18;
-
-      vec2 disp = vec2(nx + ventWave, ny * 0.65) * (0.0018 * heatAmt);
+      vec2 disp = vec2(wx, wy * 0.45) * (0.0023 * heatAmt);
       float edgeSafe = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x) *
                        smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.97, vUv.y);
       sampleUv = clamp(vUv + disp * edgeSafe, vec2(0.002), vec2(0.998));
     }
 
+    // 100% color-faithful Roger Deakins Mars splat grade (ZERO noisy depth-light wash or pixel speckles!)
     vec3 col = linToSrgb(texture2D(uSceneTex, sampleUv).rgb);
-
-    if (uRad > 0.005) {
-      // Preserve exact deep Roger Deakins BR2049 splat grade — NO washed-out sky overlay!
-      // Subtle localized 3D dynamic lighting (pulsing crimson beacons, emerald dock consoles & wire arcs!)
-      if (dOrig < 86.0) {
-        vec3 addLight = vec3(0.0);
-        float albedoLift = clamp(dot(col, vec3(0.40, 0.35, 0.25)) + 0.12, 0.12, 0.85);
-        for (int i = 0; i < 6; i++) {
-          vec3 lPos = uLightPosR[i].xyz;
-          float rad = uLightPosR[i].w;
-          float inten = uLightColI[i].w;
-          if (rad <= 0.1 || inten <= 0.002) continue;
-          float d = length(lPos - wPos);
-          if (d < rad) {
-            float att = smoothstep(rad, rad * 0.08, d);
-            addLight += uLightColI[i].rgb * (att * att * inten * (0.45 + 0.50 * albedoLift));
-          }
-        }
-        col += addLight * uRad;
-      }
-
-      // Ultra-subtle radioactive film micro-scintillation (rare warm ion-grain flicks)
-      float tQuant = floor(uTime * 16.0);
-      float ion = hash21(floor(vUv * vec2(420.0, 240.0)) + vec2(tQuant * 13.7, tQuant * 7.3));
-      float ionSpark = step(0.99965, ion) * 0.26;
-      col += vec3(1.0, 0.72, 0.34) * ionSpark * uRad;
-    }
-
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
@@ -479,7 +436,7 @@ const DUST_SHEET_VERT = /* glsl */ `
     float dCam = length(wCenter - cameraPosition);
     float edgeFade = smoothstep(uExtent, uExtent * 0.52, max(abs(xz.x), abs(xz.y)));
     float gust = 0.50 + 0.50 * sin(uTime * 0.72 + aInfo.w * 2.1);
-    vAlpha = edgeFade * smoothstep(1.2, 3.2, dCam) * smoothstep(26.0, 10.5, dCam) * gust * 0.22;
+    vAlpha = edgeFade * smoothstep(1.2, 3.2, dCam) * smoothstep(26.0, 10.5, dCam) * gust * 0.12;
 
     // Warm radioactive copper-amber dust sheet catching sunlight & emerald console glow near dock
     vec3 tint = vec3(0.92, 0.52, 0.18);
@@ -906,6 +863,14 @@ export function createOrangeFX(fxConfig, {
   sparkMesh.frustumCulled = false;
   root.add(sparkMesh);
 
+  // Animated hanging live-sparking wires anchored directly to the viaduct rails!
+  const liveWires = createLiveSparkingWires(fxConfig, {
+    isMobile, depthBuffer, floorY,
+    baseCol: [0.06, 0.035, 0.02], rimCol: [0.55, 0.30, 0.12],
+    windDir: [0.88, 0.47], onSparkArc,
+  });
+  root.add(liveWires.group);
+
   // ==========================================================================
   // PASS 2 SCENE: GPU HEAT SHIMMER + DYNAMIC BEACONS + DUST SHEETS + FALLOUT MOTES
   // ==========================================================================
@@ -1084,6 +1049,7 @@ export function createOrangeFX(fxConfig, {
     if (enabled) {
       updatePlumes(steamInstances, steamLayer, false);
       updatePlumes(chimneyInstances, chimneyLayer, true);
+      liveWires.update(dt, simTime, camera, { linearOut: linFlag });
     }
 
     let bestArcI = 0.0, arcX = 0, arcY = 0, arcZ = 0;
