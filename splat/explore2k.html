@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Cyber-Dock 360° V2 · Hyper-Detail 5-Environment 3DGS</title>
+  <title>Cyber-Dock 360° · 5 Walkable 3DGS Environments</title>
   <style>
     :root {
       --bg: #07090e; --panel: rgba(12, 15, 22, 0.86); --line: rgba(255, 255, 255, 0.14);
@@ -249,71 +249,71 @@
 <body>
   <canvas id="view" tabindex="0"></canvas>
 
-  <!-- 5-Environment V2 Hyper-Detail Splash -->
-  <div class="env-splash" id="envSplash" role="dialog" aria-label="Select Cyber-Dock V2 Environment">
+  <!-- 5-Environment Splash Chooser -->
+  <div class="env-splash" id="envSplash" role="dialog" aria-label="Select Cyber-Dock 360 Environment">
     <div class="splash-head">
-      <div class="splash-eyebrow">Version 2 Hyper-Detail · 8K Master · Hub-Arm Micro-Splats · Clean-Plate VFX</div>
-      <h1>Cyber-Dock 360° V2 — Select Environment</h1>
-      <p>Rebuilt from scratch with 150K subdivided central hub-arm micro-splats, clean-plate smoke removal for zero-doubling 3D fluid FX, and native-2K multi-view relighting across all 5 walkable worlds.</p>
+      <div class="splash-eyebrow">1 Concept Image → 5 Walkable 3DGS Worlds · Built in a Single Day</div>
+      <h1>Cyber-Dock 360° — Select Environment</h1>
+      <p>Generated from a single concept image into a full walkable 3D Gaussian Splatting (3DGS) environment through custom local machine learning training, live volumetric smoke, sparks &amp; 3D audio in ~16 hours — with four additional weather &amp; lighting looks trained within 2–3 hours.</p>
     </div>
     <div class="splash-grid">
       <button type="button" class="splash-card featured" data-mode="bluehour">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Cyber-Dock V2 Blue-Hour Dusk" />
-          <span class="splash-badge">V2 HYPER · 5.0M · CLEAN PLATE</span>
+          <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Cyber-Dock Blue-Hour Dusk" />
+          <span class="splash-badge">3DGS · DUSK · 3D AUDIO</span>
         </div>
         <div class="splash-body">
-          <h2>Blade Runner · Blue-Hour Dusk V2</h2>
-          <p>Deep cobalt twilight, glowing magenta signboards, razor-sharp hub arms, warm sodium dock light, volumetric steam, wire sparks &amp; 3D audio.</p>
-          <div class="splash-cta"><span>Enter Blue-Hour Dusk V2</span><span>→</span></div>
+          <h2>Blade Runner · Blue-Hour Dusk</h2>
+          <p>Deep cobalt twilight, glowing magenta neon, warm dock light, live volumetric steam, wire sparks &amp; 3D spatial audio.</p>
+          <div class="splash-cta"><span>Enter Blue-Hour Dusk</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card featured" data-mode="orange">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock V2 BR2049 Orange Dust" />
-          <span class="splash-badge">V2 HYPER · 5.0M · GEIGER AUDIO</span>
+          <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock BR2049 Orange Dust" />
+          <span class="splash-badge">3DGS · ORANGE DUST · GEIGER</span>
         </div>
         <div class="splash-body">
-          <h2>BR2049 · Radioactive Orange Dust V2</h2>
-          <p>Cohesive monochrome burnt-orange dust haze, crisp mechanical arms, live 3D chimney smoke, wire sparks &amp; proximity Geiger audio.</p>
-          <div class="splash-cta"><span>Enter Orange Dust V2</span><span>→</span></div>
+          <h2>BR2049 · Radioactive Orange Dust</h2>
+          <p>Monochrome burnt-orange wasteland haze, billowing volumetric smoke, wire sparks &amp; proximity Geiger audio.</p>
+          <div class="splash-cta"><span>Enter Orange Dust</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card" data-mode="blizzard">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Cyber-Dock V2 Frozen Blizzard" />
-          <span class="splash-badge">V2 HYPER · 5.0M · HOWLING WIND</span>
+          <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Cyber-Dock Frozen Blizzard" />
+          <span class="splash-badge">3DGS · BLIZZARD · HOWLING WIND</span>
         </div>
         <div class="splash-body">
-          <h2>Frozen Blizzard V2</h2>
-          <p>Sculpted snowdrifts, glowing skyline signs, crisp hanging icicles, swirling snow &amp; howling Arctic wind.</p>
-          <div class="splash-cta"><span>Enter Blizzard V2</span><span>→</span></div>
+          <h2>Frozen Blizzard</h2>
+          <p>Sculpted snowdrifts, glowing skyline signs, hanging icicles, swirling snow &amp; eerie howling Arctic wind.</p>
+          <div class="splash-cta"><span>Enter Blizzard</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card" data-mode="rain">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Cyber-Dock V2 Thunderstorm Rain" />
-          <span class="splash-badge">V2 HYPER · SSR RAIN</span>
+          <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Cyber-Dock Thunderstorm Rain" />
+          <span class="splash-badge">3DGS · RAINSTORM · 3D THUNDER</span>
         </div>
         <div class="splash-body">
-          <h2>Thunderstorm Rain V2</h2>
-          <p>Storm clouds, smoke-free reflective SSR puddles with ripples, cloud lightning &amp; synced 3D thunder.</p>
-          <div class="splash-cta"><span>Enter Rainstorm V2</span><span>→</span></div>
+          <h2>Thunderstorm Rain</h2>
+          <p>Storm clouds, reflective rain puddles with ripples, distant lightning &amp; synced 3D thunder.</p>
+          <div class="splash-cta"><span>Enter Rainstorm</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card" data-mode="day">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Cyber-Dock V2 Daytime Industrial" />
-          <span class="splash-badge">V2 HYPER · 5.0M MASTER</span>
+          <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Cyber-Dock Daytime Industrial" />
+          <span class="splash-badge">3DGS MASTER · 16 HRS</span>
         </div>
         <div class="splash-body">
-          <h2>Daytime Industrial V2</h2>
-          <p>Fog-free clean-plate salvage dock master with 1:1 hub-arm rivets, zero-doubling 3D fluid steam &amp; sparks.</p>
-          <div class="splash-cta"><span>Enter Daytime V2</span><span>→</span></div>
+          <h2>Daytime Industrial</h2>
+          <p>Original salvage dock trained from one concept image with live volumetric steam, chimney smoke &amp; sparks.</p>
+          <div class="splash-cta"><span>Enter Daytime</span><span>→</span></div>
         </div>
       </button>
     </div>
@@ -322,12 +322,12 @@
   <!-- Top Controls Overlay -->
   <div class="overlay">
     <div class="wtitle" id="wTitle" data-mode="bluehour">
-      <b id="wName">Cyber-Dock 360° V2</b>
+      <b id="wName">Cyber-Dock 360°</b>
       <span id="wSub">Select an environment to begin…</span>
       <div class="stream-bar" id="streamBar"><i id="streamFill"></i></div>
     </div>
     <div class="tools">
-      <button id="bSplash" type="button" title="Choose V2 environment">Environments</button>
+      <button id="bSplash" type="button" title="Choose environment">Environments</button>
       <button id="bFx" type="button" class="on" hidden title="Toggle live FX">FX: LIVE</button>
       <button id="bEnvFx" type="button" class="on-env" hidden title="Toggle environment hero FX">STORM: ON</button>
       <button id="bAudio" type="button" class="on-audio" hidden title="Toggle 3D spatial soundscape">3D AUDIO: ON</button>
@@ -337,21 +337,21 @@
   </div>
 
   <!-- Compact Bottom-Right 5-World Switcher Dock -->
-  <div class="env-dock hidden" id="envDock" role="group" aria-label="Switch V2 environment">
-    <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk V2 (5.0M)">
-      <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Dusk V2" /><span>Dusk</span>
+  <div class="env-dock hidden" id="envDock" role="group" aria-label="Switch environment">
+    <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk">
+      <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Dusk" /><span>Dusk</span>
     </button>
-    <button type="button" class="env-pill" data-mode="orange" title="BR2049 Radioactive Orange Dust V2 (5.0M)">
-      <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Orange V2" /><span>Orange</span>
+    <button type="button" class="env-pill" data-mode="orange" title="BR2049 Radioactive Orange Dust">
+      <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Orange" /><span>Orange</span>
     </button>
-    <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard V2 (5.0M)">
-      <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Blizzard V2" /><span>Blizzard</span>
+    <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard">
+      <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Blizzard" /><span>Blizzard</span>
     </button>
-    <button type="button" class="env-pill" data-mode="rain" title="Thunderstorm Rain V2 (5.0M)">
-      <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Rain V2" /><span>Rain</span>
+    <button type="button" class="env-pill" data-mode="rain" title="Thunderstorm Rain">
+      <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Rain" /><span>Rain</span>
     </button>
-    <button type="button" class="env-pill" data-mode="day" title="Daytime Industrial V2 (5.0M)">
-      <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Day V2" /><span>Day</span>
+    <button type="button" class="env-pill" data-mode="day" title="Daytime Industrial">
+      <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Day" /><span>Day</span>
     </button>
   </div>
 
@@ -477,11 +477,11 @@
     };
 
     const MODE_INFO = {
-      bluehour: { kind: "bluehour", title: "Cyber-Dock V2 · Blue-Hour Dusk",    envBtn: null,      sub: "V2 Hyper-Detail 5.0M · Clean-Plate Steam, Sparks & 3D Audio" },
-      orange:   { kind: "orange",   title: "Cyber-Dock V2 · BR2049 Orange Dust", envBtn: null,      sub: "V2 Hyper-Detail 5.0M · Clean-Plate Smoke, Wire Sparks & Geiger Audio" },
-      blizzard: { kind: "blizzard", title: "Cyber-Dock V2 · Frozen Blizzard",    envBtn: "ICE FX",  sub: "V2 Hyper-Detail 5.0M · 3D Icicles, Snow & Howling Arctic Wind" },
-      rain:     { kind: "day",      title: "Cyber-Dock V2 · Thunderstorm Rain",  envBtn: "STORM",   sub: "V2 Hyper-Detail 5.0M · Live SSR Puddles, Lightning & 3D Thunder" },
-      day:      { kind: "day",      title: "Cyber-Dock V2 · Daytime Industrial", envBtn: null,      sub: "V2 Hyper-Detail 5.0M · 1:1 Hub Arms · Clean-Plate Steam & Sparks" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk",    envBtn: null,     sub: "3DGS Walkable Environment · Volumetric Steam, Sparks & 3D Audio" },
+      orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange Dust",envBtn: null,     sub: "3DGS Walkable Environment · Industrial Smoke, Sparks & Geiger Audio" },
+      blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard",   envBtn: "ICE FX", sub: "3DGS Walkable Environment · Icicles, Snow & Eerie Howling Wind" },
+      rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",  sub: "3DGS Walkable Environment · Reflective Puddles, Lightning & Thunder" },
+      day:      { kind: "day",      title: "Cyber-Dock · Daytime Industrial",envBtn: null,     sub: "3DGS Master (1 Concept Image · 16 hrs) · Volumetric Smoke & Sparks" },
     };
 
     const metas = {};

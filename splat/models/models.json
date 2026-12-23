@@ -3,9 +3,9 @@
   "models": [
     {
       "id": "cyber_dock_360",
-      "title": "Cyber-Dock 360° V2",
-      "badge": "V2 · 5X",
-      "meta": "V2 Hyper-Detail 3DGS · 1:1 Hub Arms · Clean-Plate VFX · Dusk · Orange · Blizzard · Rain · Day · 3D Audio",
+      "title": "Cyber-Dock 360°",
+      "badge": "360° · 5X",
+      "meta": "1 Concept Image → 5 Walkable 3DGS Worlds · Built in 1 Day (16h ML Splat Training + 2–3h Lookdev) · Volumetric FX & 3D Audio",
       "thumb": "thumbs/cyber_dock_v2_360.webp",
       "content": "../models/v2/day_v2.world.json?v=2",
       "worldMeta": "../models/v2/day_v2.world.json?v=2",
