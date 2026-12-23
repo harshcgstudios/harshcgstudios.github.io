@@ -4,8 +4,8 @@
     {
       "id": "cyber_dock_360",
       "title": "Cyber-Dock 360°",
-      "badge": "360° · 3X",
-      "meta": "360° Walkable 3DGS · Daytime · Thunderstorm Rain · 2K Frozen Blizzard · 3D Audio",
+      "badge": "360° · 5X",
+      "meta": "360° Walkable 3DGS · Blue-Hour Dusk · BR2049 Orange · 2K Blizzard · Rain · Daytime · 3D Audio",
       "thumb": "thumbs/cyber_dock_360.webp",
       "content": "../models/cyber_dock_44cam.world.json?v=4",
       "worldMeta": "../models/cyber_dock_44cam.world.json?v=4",
