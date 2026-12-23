@@ -1,0 +1,55 @@
+{
+  "matrix": [
+    [
+      0.8783946636731584,
+      -0.004195390782503396,
+      0.47791758026536507,
+      -0.48419413129005046
+    ],
+    [
+      0.014998955676790346,
+      -0.9992269475515579,
+      -0.036339215943691626,
+      0.0655352928541592
+    ],
+    [
+      0.4777005821214007,
+      0.03908843797056437,
+      -0.8776526920473134,
+      -0.45005105312653143
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "move_scale": 10.551291087543206,
+  "num_cameras": 10824,
+  "title": "Cyber-Dock 360\u00b0 \u00b7 BR2049 Radioactive Orange Dust (Retrained 6M 2K 3DGS)",
+  "cameras": 44,
+  "splats_total": 3650000,
+  "sh_degree": 1,
+  "fx": "cyber_dock_44cam.fx.json",
+  "depth": "cyber_dock_44cam.depth_hi.bin",
+  "ice_mask": "blizzard_ice_mask.webp",
+  "env_map": "orange_env.webp",
+  "lights": "orange_lights.json",
+  "chunks": [
+    "orange_2k/part0.spz?v=mxzgtriv",
+    "orange_2k/part1.spz?v=mxzgtriv",
+    "orange_2k/part2.spz?v=mxzgtriv",
+    "orange_2k/part3.spz?v=mxzgtriv",
+    "orange_2k/part4.spz?v=mxzgtriv",
+    "orange_2k/part5.spz?v=mxzgtriv"
+  ],
+  "chunk_mib": [
+    10.94,
+    10.94,
+    10.94,
+    10.94,
+    10.93,
+    10.93
+  ]
+}
