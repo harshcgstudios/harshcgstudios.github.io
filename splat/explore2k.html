@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Cyber-Dock 360° · 5 Interactive Native-2K 3DGS Environments</title>
-  <link rel="icon" href="data:," />
+  <title>Cyber-Dock 360° V2 · Hyper-Detail 5-Environment 3DGS</title>
   <style>
     :root {
-      --bg: #06080d; --panel: rgba(11, 14, 22, 0.86); --line: rgba(255, 255, 255, 0.14);
-      --text: #eef2f8; --muted: #96a4b8;
-      --day: #ffaa00; --rain: #38bdf8; --bluehour: #f472b6; --orange: #fb923c; --blizzard: #7dd3fc; --audio: #34d399;
+      --bg: #07090e; --panel: rgba(12, 15, 22, 0.86); --line: rgba(255, 255, 255, 0.14);
+      --text: #eef2f8; --muted: #96a3b5;
+      --accent: #ffaa00; --rain: #38bdf8; --ice: #7dd3fc; --dusk: #ec4899; --orange: #f97316; --audio: #34d399;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -22,155 +21,155 @@
 
     /* Top HUD Overlay */
     .overlay {
-      position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 12;
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 12;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
       pointer-events: none;
     }
     .wtitle {
-      background: var(--panel); border: 1px solid var(--line); border-left: 2.5px solid var(--bluehour);
+      background: var(--panel); border: 1px solid var(--line); border-left: 2px solid var(--accent);
       padding: 7px 11px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      max-width: 48vw; pointer-events: auto; transition: border-left-color 0.25s;
+      max-width: 54vw; pointer-events: auto; transition: border-left-color 0.25s;
     }
-    .wtitle[data-mode="day"]      { border-left-color: var(--day); }
     .wtitle[data-mode="rain"]     { border-left-color: var(--rain); }
-    .wtitle[data-mode="bluehour"] { border-left-color: var(--bluehour); }
+    .wtitle[data-mode="blizzard"] { border-left-color: var(--ice); }
+    .wtitle[data-mode="bluehour"] { border-left-color: var(--dusk); }
     .wtitle[data-mode="orange"]   { border-left-color: var(--orange); }
-    .wtitle[data-mode="blizzard"] { border-left-color: var(--blizzard); }
     .wtitle b { display: block; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .wtitle span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .stream-bar { height: 2px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; }
-    .stream-bar i { display: block; height: 100%; width: 0%; background: var(--bluehour); transition: width 0.25s ease, background 0.25s; }
-    .wtitle[data-mode="day"] .stream-bar i      { background: var(--day); }
-    .wtitle[data-mode="rain"] .stream-bar i     { background: var(--rain); }
-    .wtitle[data-mode="bluehour"] .stream-bar i { background: var(--bluehour); }
-    .wtitle[data-mode="orange"] .stream-bar i   { background: var(--orange); }
-    .wtitle[data-mode="blizzard"] .stream-bar i { background: var(--blizzard); }
+    .wtitle span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .stream-bar { height: 2px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; display: none; }
+    .stream-bar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.3s ease, background 0.25s; }
+    .wtitle[data-mode="rain"]     .stream-bar i { background: var(--rain); }
+    .wtitle[data-mode="blizzard"] .stream-bar i { background: var(--ice); }
+    .wtitle[data-mode="bluehour"] .stream-bar i { background: var(--dusk); }
+    .wtitle[data-mode="orange"]   .stream-bar i { background: var(--orange); }
 
-    .tools { display: flex; gap: 5px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .tools { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
     .tools button {
       background: var(--panel); border: 1px solid var(--line); color: var(--text);
-      padding: 6px 9px; font: 500 11px inherit; cursor: pointer;
+      padding: 6px 10px; font: 500 11px inherit; cursor: pointer;
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      transition: border-color 0.2s, color 0.2s, background 0.2s;
+      transition: border-color 0.2s, color 0.2s, background 0.2s, box-shadow 0.2s;
     }
-    .tools button:hover { border-color: var(--day); color: var(--day); }
-    .tools button.on { border-color: var(--day); color: var(--day); background: rgba(255, 170, 0, 0.14); }
-    .tools button.on-env[data-mode="rain"]     { border-color: var(--rain); color: #bae6fd; background: rgba(56, 189, 248, 0.18); }
-    .tools button.on-env[data-mode="bluehour"] { border-color: var(--bluehour); color: #fbcfe8; background: rgba(244, 114, 182, 0.18); }
-    .tools button.on-env[data-mode="orange"]   { border-color: var(--orange); color: #ffedd5; background: rgba(251, 146, 60, 0.20); }
-    .tools button.on-env[data-mode="blizzard"] { border-color: var(--blizzard); color: #e0f2fe; background: rgba(125, 211, 252, 0.18); }
+    .tools button:hover { border-color: var(--accent); color: var(--accent); }
+    .tools button.on { border-color: var(--accent); color: var(--accent); background: rgba(255, 170, 0, 0.14); }
+    .tools button.on-env[data-mode="rain"]     { border-color: var(--rain);   color: #7dd3fc; background: rgba(56, 189, 248, 0.15); }
+    .tools button.on-env[data-mode="blizzard"] { border-color: var(--ice);    color: #bae6fd; background: rgba(125, 211, 252, 0.16); }
+    .tools button.on-env[data-mode="bluehour"] { border-color: var(--dusk);   color: #f9a8d4; background: rgba(236, 72, 153, 0.16); }
+    .tools button.on-env[data-mode="orange"]   { border-color: var(--orange); color: #fdba74; background: rgba(249, 115, 22, 0.18); }
     .tools button.on-audio { border-color: var(--audio); color: #6ee7b7; background: rgba(52, 211, 153, 0.15); }
 
-    /* Compact In-Viewer 5-Environment Thumbnail Switcher Dock (Bottom-Right) */
+    /* Compact In-Viewer Thumbnail Switcher (Bottom-Right) */
     .env-dock {
-      position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 12;
+      position: fixed; right: 12px; bottom: 12px; z-index: 12;
       display: flex; gap: 6px; padding: 6px;
-      background: rgba(8, 11, 18, 0.86); border: 1px solid var(--line); border-radius: 10px;
+      background: rgba(9, 12, 18, 0.86); border: 1px solid var(--line); border-radius: 10px;
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      pointer-events: auto;
+      pointer-events: auto; max-width: calc(100vw - 148px); overflow-x: auto; scrollbar-width: none;
     }
+    .env-dock::-webkit-scrollbar { display: none; }
     .env-dock.hidden { display: none; }
     .env-pill {
-      position: relative; width: 88px; height: 50px; padding: 0; border-radius: 7px; overflow: hidden;
-      border: 1.5px solid rgba(255, 255, 255, 0.16); background: #0c1018; cursor: pointer; flex-shrink: 0;
+      position: relative; width: 84px; height: 48px; flex-shrink: 0; padding: 0; border-radius: 7px; overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.16); background: #0c1018; cursor: pointer;
       transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
-    .env-pill img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.84); transition: transform 0.25s, filter 0.2s; }
+    .env-pill img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.86); transition: transform 0.25s, filter 0.2s; }
     .env-pill:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.55); }
     .env-pill:hover img { transform: scale(1.06); filter: brightness(1.0); }
     .env-pill span {
-      position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 3px 4px;
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 11px 4px 4px;
       background: linear-gradient(to top, rgba(4, 6, 10, 0.94), transparent);
-      font: 600 9px/1 inherit; letter-spacing: 0.04em; text-transform: uppercase;
+      font: 600 8.5px/1 inherit; letter-spacing: 0.06em; text-transform: uppercase;
       color: #f1f5f9; text-align: center;
     }
-    .env-pill.active[data-mode="day"]      { border-color: var(--day); box-shadow: 0 0 14px rgba(255, 170, 0, 0.35); }
-    .env-pill.active[data-mode="rain"]     { border-color: var(--rain); box-shadow: 0 0 14px rgba(56, 189, 248, 0.40); }
-    .env-pill.active[data-mode="bluehour"] { border-color: var(--bluehour); box-shadow: 0 0 14px rgba(244, 114, 182, 0.45); }
-    .env-pill.active[data-mode="orange"]   { border-color: var(--orange); box-shadow: 0 0 14px rgba(251, 146, 60, 0.45); }
-    .env-pill.active[data-mode="blizzard"] { border-color: var(--blizzard); box-shadow: 0 0 14px rgba(125, 211, 252, 0.45); }
-    .env-pill.active img { filter: brightness(1.04); }
+    .env-pill.active[data-mode="day"]      { border-color: var(--accent); box-shadow: 0 0 14px rgba(255, 170, 0, 0.35); }
+    .env-pill.active[data-mode="rain"]     { border-color: var(--rain);   box-shadow: 0 0 14px rgba(56, 189, 248, 0.40); }
+    .env-pill.active[data-mode="blizzard"] { border-color: var(--ice);    box-shadow: 0 0 14px rgba(125, 211, 252, 0.45); }
+    .env-pill.active[data-mode="bluehour"] { border-color: var(--dusk);   box-shadow: 0 0 14px rgba(236, 72, 153, 0.50); }
+    .env-pill.active[data-mode="orange"]   { border-color: var(--orange); box-shadow: 0 0 14px rgba(249, 115, 22, 0.50); }
+    .env-pill.active img { filter: brightness(1.05); }
 
-    /* Concept Image 5-Environment Entry Splash */
+    /* 5-Environment Entry Splash Overlay */
     .env-splash {
       position: fixed; inset: 0; z-index: 30;
-      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-      padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
-      background: radial-gradient(circle at 50% 15%, rgba(16, 22, 38, 0.84) 0%, rgba(5, 7, 12, 0.95) 76%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px 18px;
+      background: radial-gradient(circle at 50% 20%, rgba(16, 22, 38, 0.80) 0%, rgba(5, 7, 12, 0.93) 76%);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      transition: opacity 0.30s ease, visibility 0.30s ease;
-    }
-    @media (min-height: 760px) and (min-width: 920px) {
-      .env-splash { justify-content: center; }
+      transition: opacity 0.35s ease, visibility 0.35s ease;
     }
     .env-splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-head { text-align: center; max-width: 820px; margin-bottom: 16px; }
     .splash-eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 4px 11px; border-radius: 999px;
-      border: 1px solid rgba(244, 114, 182, 0.40); background: rgba(244, 114, 182, 0.10);
-      color: #f9a8d4; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+      border: 1px solid rgba(0, 240, 255, 0.45); background: rgba(0, 240, 255, 0.10);
+      color: #67e8f9; font-size: 10px; letter-spacing: 0.10em; text-transform: uppercase;
       margin-bottom: 8px;
     }
     .splash-head h1 {
-      margin: 0; font-family: "Inter", system-ui, -apple-system, sans-serif;
-      font-size: clamp(19px, 3vw, 29px); font-weight: 700; letter-spacing: -0.02em; color: #f8fafc;
+      margin: 0; font-family: "Outfit", "Inter", system-ui, sans-serif;
+      font-size: clamp(19px, 2.5vw, 28px); font-weight: 700; letter-spacing: -0.02em; color: #f8fafc;
     }
     .splash-head p { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
 
     .splash-grid {
-      display: flex; flex-wrap: wrap; justify-content: center;
-      gap: 12px; width: 100%; max-width: 1180px;
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px; width: 100%; max-width: 1080px;
+      max-height: calc(100vh - 155px); overflow-y: auto; padding: 3px;
     }
     .splash-card {
+      grid-column: span 2;
       position: relative; display: flex; flex-direction: column; padding: 0;
-      width: calc(33.333% - 9px); min-width: 270px; max-width: 375px;
       border-radius: 12px; overflow: hidden; text-align: left; cursor: pointer;
       background: rgba(13, 17, 26, 0.94); border: 1.5px solid rgba(255, 255, 255, 0.14);
       color: var(--text); font: inherit;
-      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      transition: transform 0.20s ease, border-color 0.20s ease, box-shadow 0.20s ease;
     }
+    .splash-card.featured { grid-column: span 3; }
     .splash-card:hover { transform: translateY(-3px); }
-    .splash-card[data-mode="day"]:hover      { border-color: var(--day); box-shadow: 0 12px 32px rgba(255, 170, 0, 0.22); }
-    .splash-card[data-mode="rain"]:hover     { border-color: var(--rain); box-shadow: 0 12px 32px rgba(56, 189, 248, 0.26); }
-    .splash-card[data-mode="bluehour"]:hover { border-color: var(--bluehour); box-shadow: 0 12px 32px rgba(244, 114, 182, 0.30); }
-    .splash-card[data-mode="orange"]:hover   { border-color: var(--orange); box-shadow: 0 12px 32px rgba(251, 146, 60, 0.30); }
-    .splash-card[data-mode="blizzard"]:hover { border-color: var(--blizzard); box-shadow: 0 12px 32px rgba(125, 211, 252, 0.30); }
-    .splash-card[data-mode="bluehour"], .splash-card[data-mode="orange"] { border-color: rgba(255, 255, 255, 0.26); }
+    .splash-card[data-mode="bluehour"] { border-color: rgba(236, 72, 153, 0.36); }
+    .splash-card[data-mode="orange"]   { border-color: rgba(249, 115, 22, 0.36); }
+    .splash-card[data-mode="bluehour"]:hover { border-color: var(--dusk);   box-shadow: 0 12px 32px rgba(236, 72, 153, 0.28); }
+    .splash-card[data-mode="orange"]:hover   { border-color: var(--orange); box-shadow: 0 12px 32px rgba(249, 115, 22, 0.28); }
+    .splash-card[data-mode="blizzard"]:hover { border-color: var(--ice);    box-shadow: 0 12px 32px rgba(125, 211, 252, 0.26); }
+    .splash-card[data-mode="rain"]:hover     { border-color: var(--rain);   box-shadow: 0 12px 32px rgba(56, 189, 248, 0.24); }
+    .splash-card[data-mode="day"]:hover      { border-color: var(--accent); box-shadow: 0 12px 32px rgba(255, 170, 0, 0.22); }
 
-    .splash-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+    .splash-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16 / 8.6; overflow: hidden; background: #000; }
+    .splash-card.featured .splash-thumb-wrap { aspect-ratio: 16 / 7.6; }
     .splash-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }
     .splash-card:hover .splash-thumb-wrap img { transform: scale(1.05); }
     .splash-badge {
-      position: absolute; top: 7px; left: 7px; padding: 3px 7px; border-radius: 5px;
-      font-size: 8.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-      background: rgba(6, 9, 15, 0.84); backdrop-filter: blur(6px);
+      position: absolute; top: 8px; left: 8px; padding: 3px 7px; border-radius: 5px;
+      font-size: 8.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      background: rgba(6, 9, 15, 0.86); backdrop-filter: blur(6px);
       border: 1px solid rgba(255, 255, 255, 0.18);
     }
-    .splash-card[data-mode="day"] .splash-badge      { color: #fcd34d; border-color: rgba(255, 170, 0, 0.45); }
-    .splash-card[data-mode="rain"] .splash-badge     { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.50); }
-    .splash-card[data-mode="bluehour"] .splash-badge { color: #f9a8d4; border-color: rgba(244, 114, 182, 0.60); }
-    .splash-card[data-mode="orange"] .splash-badge   { color: #fdba74; border-color: rgba(251, 146, 60, 0.60); }
+    .splash-card[data-mode="bluehour"] .splash-badge { color: #f9a8d4; border-color: rgba(236, 72, 153, 0.62); }
+    .splash-card[data-mode="orange"]   .splash-badge { color: #fdba74; border-color: rgba(249, 115, 22, 0.62); }
     .splash-card[data-mode="blizzard"] .splash-badge { color: #bae6fd; border-color: rgba(125, 211, 252, 0.55); }
+    .splash-card[data-mode="rain"]     .splash-badge { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.50); }
+    .splash-card[data-mode="day"]      .splash-badge { color: #fcd34d; border-color: rgba(255, 170, 0, 0.45); }
 
-    .splash-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-    .splash-body h2 { margin: 0; font-family: "Inter", system-ui, -apple-system, sans-serif; font-size: 14px; font-weight: 600; color: #f8fafc; }
-    .splash-body p { margin: 0; font-size: 10.5px; color: var(--muted); line-height: 1.40; flex: 1; }
+    .splash-body { padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .splash-body h2 { margin: 0; font-family: "Outfit", "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 600; color: #f8fafc; }
+    .splash-body p { margin: 0; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
     .splash-cta {
-      margin-top: 5px; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+      margin-top: auto; padding-top: 6px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
       display: flex; align-items: center; justify-content: space-between;
     }
-    .splash-card[data-mode="day"] .splash-cta      { color: var(--day); }
-    .splash-card[data-mode="rain"] .splash-cta     { color: var(--rain); }
-    .splash-card[data-mode="bluehour"] .splash-cta { color: var(--bluehour); }
-    .splash-card[data-mode="orange"] .splash-cta   { color: var(--orange); }
-    .splash-card[data-mode="blizzard"] .splash-cta { color: var(--blizzard); }
+    .splash-card[data-mode="bluehour"] .splash-cta { color: #f472b6; }
+    .splash-card[data-mode="orange"]   .splash-cta { color: #fb923c; }
+    .splash-card[data-mode="blizzard"] .splash-cta { color: var(--ice); }
+    .splash-card[data-mode="rain"]     .splash-cta { color: var(--rain); }
+    .splash-card[data-mode="day"]      .splash-cta { color: var(--accent); }
 
+    /* Loading Overlay */
     .loading {
       position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 8px;
-      background: rgba(6, 8, 13, 0.90); font-size: 12px; color: var(--bluehour);
+      background: rgba(7, 9, 14, 0.88); font-size: 12px; color: var(--accent);
       padding: 24px; text-align: center;
     }
     .loading.hidden { display: none; }
@@ -188,24 +187,24 @@
       color: var(--text); font: inherit;
     }
 
-    /* Mobile Virtual Touch Joystick + Elevation Buttons */
+    /* Mobile virtual joystick */
     .touch-pad {
-      position: fixed; left: 10px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 12;
-      display: none; align-items: center; gap: 6px; pointer-events: auto;
+      position: fixed; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 12;
+      display: none; align-items: center; gap: 7px; pointer-events: auto;
     }
     .touch-pad.hidden { display: none !important; }
     .joy {
-      position: relative; width: 76px; height: 76px; border-radius: 50%;
-      background: rgba(12, 14, 20, 0.68); border: 1.5px solid rgba(244, 114, 182, 0.50);
+      position: relative; width: 78px; height: 78px; border-radius: 50%;
+      background: rgba(12, 14, 20, 0.66); border: 1.5px solid rgba(0, 240, 255, 0.50);
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); touch-action: none;
     }
     .joy::after {
       content: "MOVE"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      font-size: 8.5px; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.42); pointer-events: none;
+      font-size: 9px; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.42); pointer-events: none;
     }
     .joy-knob {
       position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px;
-      border-radius: 50%; background: rgba(244, 114, 182, 0.58); border: 1.5px solid #fbcfe8;
+      border-radius: 50%; background: rgba(0, 240, 255, 0.50); border: 1.5px solid #67e8f9;
       pointer-events: none; will-change: transform;
     }
     .elev-col { display: flex; flex-direction: column; gap: 5px; }
@@ -214,31 +213,27 @@
       background: var(--panel); color: var(--text); font-size: 12px; cursor: pointer;
       touch-action: none; display: flex; align-items: center; justify-content: center;
     }
-    .elev-btn:active { border-color: var(--bluehour); color: var(--bluehour); }
+    .elev-btn:active { border-color: var(--accent); color: var(--accent); }
 
-    @media (max-width: 900px) {
-      .splash-card { width: 100%; max-width: 500px; flex-direction: row; align-items: stretch; }
-      .splash-thumb-wrap { width: 42%; min-width: 126px; aspect-ratio: 16 / 10; flex-shrink: 0; }
+    @media (max-width: 860px) {
+      .splash-grid { grid-template-columns: 1fr; max-width: 460px; gap: 9px; max-height: calc(100vh - 135px); }
+      .splash-card, .splash-card.featured { grid-column: span 1; flex-direction: row; align-items: stretch; }
+      .splash-thumb-wrap, .splash-card.featured .splash-thumb-wrap { width: 40%; min-width: 122px; aspect-ratio: 16 / 10; flex-shrink: 0; }
       .splash-body { padding: 8px 10px; justify-content: center; }
-      .splash-body h2 { font-size: 13px; }
-      .splash-body p { font-size: 10px; }
+      .splash-body h2 { font-size: 12.5px; }
+      .splash-body p { font-size: 9.5px; }
+      .env-dock { right: 8px; bottom: max(12px, env(safe-area-inset-bottom)); gap: 4px; padding: 4px; max-width: calc(100vw - 134px); }
+      .env-pill { width: 58px; height: 36px; }
+      .env-pill span { font-size: 7.5px; padding: 7px 2px 3px; }
     }
     @media (pointer: coarse), (max-width: 760px) {
       .keys { display: none; }
       .touch-pad { display: flex; }
-      .wtitle { max-width: 44vw; padding: 5px 8px; }
+      .wtitle { max-width: 45vw; padding: 5px 8px; }
       .wtitle b { font-size: 10.5px; }
       .wtitle span { font-size: 8.5px; }
-      .tools { gap: 4px; max-width: 52vw; }
-      .tools button { padding: 5px 6px; font-size: 9.5px; }
-      .env-dock {
-        left: 132px; right: 8px; bottom: max(12px, env(safe-area-inset-bottom));
-        gap: 4px; padding: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch;
-        scrollbar-width: none; justify-content: flex-start;
-      }
-      .env-dock::-webkit-scrollbar { display: none; }
-      .env-pill { width: 58px; height: 38px; }
-      .env-pill span { font-size: 7.5px; padding: 7px 2px 3px; }
+      .tools { gap: 4px; }
+      .tools button { padding: 5px 7px; font-size: 9.5px; }
     }
   </style>
   <script type="importmap">
@@ -254,72 +249,71 @@
 <body>
   <canvas id="view" tabindex="0"></canvas>
 
-  <!-- 5-Environment Concept Image Entry Splash -->
-  <div class="env-splash" id="envSplash" role="dialog" aria-label="Select Cyber-Dock 360 Environment">
+  <!-- 5-Environment V2 Hyper-Detail Splash -->
+  <div class="env-splash" id="envSplash" role="dialog" aria-label="Select Cyber-Dock V2 Environment">
     <div class="splash-head">
-      <div class="splash-eyebrow">5 Walkable Native-2K 3DGS Worlds · Live 3D FX + Spatial Audio</div>
-      <h1>Cyber-Dock 360° — Explore All Environments</h1>
-      <p>Tap any world to step inside with 3D spatial sound. Drag to look, use the joystick (or WASD) to walk, and swap worlds anytime keeping your exact camera view.</p>
+      <div class="splash-eyebrow">Version 2 Hyper-Detail · 8K Master · Hub-Arm Micro-Splats · Clean-Plate VFX</div>
+      <h1>Cyber-Dock 360° V2 — Select Environment</h1>
+      <p>Rebuilt from scratch with 150K subdivided central hub-arm micro-splats, clean-plate smoke removal for zero-doubling 3D fluid FX, and native-2K multi-view relighting across all 5 walkable worlds.</p>
     </div>
-
     <div class="splash-grid">
-      <button type="button" class="splash-card" data-mode="bluehour">
+      <button type="button" class="splash-card featured" data-mode="bluehour">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_bluehour.webp?v=2" alt="Blade Runner Blue-Hour Dusk 2K" />
-          <span class="splash-badge">V2 ULTRA-SHARP 2K · 5.0M</span>
+          <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Cyber-Dock V2 Blue-Hour Dusk" />
+          <span class="splash-badge">V2 HYPER · 5.0M · CLEAN PLATE</span>
         </div>
         <div class="splash-body">
-          <h2>Blade Runner Blue-Hour Dusk</h2>
-          <p>Real 3D flickering neon &amp; sodium lights illuminating walls, crates &amp; steam, wet ripple SSR, flying spinners &amp; neon buzz.</p>
-          <div class="splash-cta"><span>Enter Blue-Hour Dusk</span><span>→</span></div>
+          <h2>Blade Runner · Blue-Hour Dusk V2</h2>
+          <p>Deep cobalt twilight, glowing magenta signboards, razor-sharp hub arms, warm sodium dock light, volumetric steam, wire sparks &amp; 3D audio.</p>
+          <div class="splash-cta"><span>Enter Blue-Hour Dusk V2</span><span>→</span></div>
         </div>
       </button>
 
-      <button type="button" class="splash-card" data-mode="orange">
+      <button type="button" class="splash-card featured" data-mode="orange">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_orange.webp?v=2" alt="BR2049 Radioactive Orange Dust 2K" />
-          <span class="splash-badge">V2 ULTRA-SHARP 2K · 5.0M</span>
+          <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock V2 BR2049 Orange Dust" />
+          <span class="splash-badge">V2 HYPER · 5.0M · GEIGER AUDIO</span>
         </div>
         <div class="splash-body">
-          <h2>BR2049 Radioactive Orange Dust</h2>
-          <p>Live GPU thermal heat shimmer refraction, golden god-rays, swirling radioactive fallout &amp; hot embers + Geiger 3D audio.</p>
-          <div class="splash-cta"><span>Enter Radioactive Orange</span><span>→</span></div>
+          <h2>BR2049 · Radioactive Orange Dust V2</h2>
+          <p>Cohesive monochrome burnt-orange dust haze, crisp mechanical arms, live 3D chimney smoke, wire sparks &amp; proximity Geiger audio.</p>
+          <div class="splash-cta"><span>Enter Orange Dust V2</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card" data-mode="blizzard">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_blizzard.webp" alt="Frozen Industrial Blizzard 2K" />
-          <span class="splash-badge">2K · 3D ICICLES</span>
+          <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Cyber-Dock V2 Frozen Blizzard" />
+          <span class="splash-badge">V2 HYPER · 5.0M · HOWLING WIND</span>
         </div>
         <div class="splash-body">
-          <h2>Frozen Industrial Blizzard</h2>
-          <p>Retrained native-2K snow, sculpted 3D hanging viaduct icicles, glowing skyline lights, swirling snow &amp; Arctic wind.</p>
-          <div class="splash-cta"><span>Enter Frozen Blizzard</span><span>→</span></div>
+          <h2>Frozen Blizzard V2</h2>
+          <p>Sculpted snowdrifts, glowing skyline signs, crisp hanging icicles, swirling snow &amp; howling Arctic wind.</p>
+          <div class="splash-cta"><span>Enter Blizzard V2</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card" data-mode="rain">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_rain.webp" alt="Thunderstorm Rain" />
-          <span class="splash-badge">LIVE LIGHTNING</span>
+          <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Cyber-Dock V2 Thunderstorm Rain" />
+          <span class="splash-badge">V2 HYPER · SSR RAIN</span>
         </div>
         <div class="splash-body">
-          <h2>Thunderstorm Rain</h2>
-          <p>Brooding storm clouds, live SSR puddles with ripples, cloud lightning flashes, bouncing wire sparks &amp; rolling 3D thunder.</p>
-          <div class="splash-cta"><span>Enter Rainstorm</span><span>→</span></div>
+          <h2>Thunderstorm Rain V2</h2>
+          <p>Storm clouds, smoke-free reflective SSR puddles with ripples, cloud lightning &amp; synced 3D thunder.</p>
+          <div class="splash-cta"><span>Enter Rainstorm V2</span><span>→</span></div>
         </div>
       </button>
 
       <button type="button" class="splash-card" data-mode="day">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_day.webp" alt="Daytime Industrial" />
-          <span class="splash-badge">44-CAM MASTER</span>
+          <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Cyber-Dock V2 Daytime Industrial" />
+          <span class="splash-badge">V2 HYPER · 5.0M MASTER</span>
         </div>
         <div class="splash-body">
-          <h2>Daytime Industrial</h2>
-          <p>Original overcast 44-camera salvage dock with volumetric fluid steam, chimney smoke, bouncing wire sparks &amp; 3D ambience.</p>
-          <div class="splash-cta"><span>Enter Daytime</span><span>→</span></div>
+          <h2>Daytime Industrial V2</h2>
+          <p>Fog-free clean-plate salvage dock master with 1:1 hub-arm rivets, zero-doubling 3D fluid steam &amp; sparks.</p>
+          <div class="splash-cta"><span>Enter Daytime V2</span><span>→</span></div>
         </div>
       </button>
     </div>
@@ -328,41 +322,41 @@
   <!-- Top Controls Overlay -->
   <div class="overlay">
     <div class="wtitle" id="wTitle" data-mode="bluehour">
-      <b id="wName">Cyber-Dock 360°</b>
-      <span id="wSub">Choose an environment to explore…</span>
+      <b id="wName">Cyber-Dock 360° V2</b>
+      <span id="wSub">Select an environment to begin…</span>
       <div class="stream-bar" id="streamBar"><i id="streamFill"></i></div>
     </div>
     <div class="tools">
-      <button id="bSplash" type="button" title="Open 5-environment chooser">Worlds</button>
-      <button id="bFx" type="button" class="on" hidden title="Toggle live animated FX">FX: ON</button>
-      <button id="bEnvFx" type="button" class="on-env" hidden title="Toggle environment-specific FX">ENV: ON</button>
+      <button id="bSplash" type="button" title="Choose V2 environment">Environments</button>
+      <button id="bFx" type="button" class="on" hidden title="Toggle live FX">FX: LIVE</button>
+      <button id="bEnvFx" type="button" class="on-env" hidden title="Toggle environment hero FX">STORM: ON</button>
       <button id="bAudio" type="button" class="on-audio" hidden title="Toggle 3D spatial soundscape">3D AUDIO: ON</button>
       <button id="bReset" type="button">Reset</button>
       <button id="bFull" type="button">Full</button>
     </div>
   </div>
 
-  <!-- Compact 5-Thumbnail Bottom-Right Switcher Dock -->
-  <div class="env-dock hidden" id="envDock" role="group" aria-label="Switch environment">
-    <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk 2K">
-      <img src="./thumbs/cyber_dock_bluehour.webp?v=2" alt="Dusk" /><span>Dusk</span>
+  <!-- Compact Bottom-Right 5-World Switcher Dock -->
+  <div class="env-dock hidden" id="envDock" role="group" aria-label="Switch V2 environment">
+    <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk V2 (5.0M)">
+      <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Dusk V2" /><span>Dusk</span>
     </button>
-    <button type="button" class="env-pill" data-mode="orange" title="BR2049 Radioactive Orange 2K">
-      <img src="./thumbs/cyber_dock_orange.webp?v=2" alt="Orange" /><span>Orange</span>
+    <button type="button" class="env-pill" data-mode="orange" title="BR2049 Radioactive Orange Dust V2 (5.0M)">
+      <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Orange V2" /><span>Orange</span>
     </button>
-    <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard 2K">
-      <img src="./thumbs/cyber_dock_blizzard.webp" alt="Blizzard" /><span>Blizzard</span>
+    <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard V2 (5.0M)">
+      <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Blizzard V2" /><span>Blizzard</span>
     </button>
-    <button type="button" class="env-pill" data-mode="rain" title="Thunderstorm Rain">
-      <img src="./thumbs/cyber_dock_rain.webp" alt="Rain" /><span>Rain</span>
+    <button type="button" class="env-pill" data-mode="rain" title="Thunderstorm Rain V2 (5.0M)">
+      <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Rain V2" /><span>Rain</span>
     </button>
-    <button type="button" class="env-pill" data-mode="day" title="Daytime Industrial">
-      <img src="./thumbs/cyber_dock_day.webp" alt="Day" /><span>Day</span>
+    <button type="button" class="env-pill" data-mode="day" title="Daytime Industrial V2 (5.0M)">
+      <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Day V2" /><span>Day</span>
     </button>
   </div>
 
   <div class="loading hidden" id="loading">
-    <div id="loadTxt">Loading Native-2K 3DGS World…</div>
+    <div id="loadTxt">Loading Cyber-Dock V2…</div>
     <small id="loadSub">Streaming progressive chunks…</small>
   </div>
 
@@ -370,7 +364,6 @@
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>R</kbd>/<kbd>F</kbd> up/down · drag look · right-drag pan · scroll dolly · <kbd>Shift</kbd> fast
   </div>
 
-  <!-- Mobile Virtual Touch Joystick + Elevation Controls -->
   <div class="touch-pad hidden" id="touchPad">
     <div id="joy" class="joy" aria-label="Move joystick"><div id="joyKnob" class="joy-knob"></div></div>
     <div class="elev-col">
@@ -381,66 +374,75 @@
 
   <script type="module">
     import * as THREE from "three";
-    import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
-    import { createCyberDockFX } from "./fx-engine.js?v=5.4";
-    import { createSpatialAudio } from "./audio-engine.js?v=2.1";
+    import { SplatMesh, SparkControls, SparkRenderer } from "@sparkjsdev/spark";
+    import { createCyberDockFX } from "./fx-engine.js?v=6.0";
+    import { createSpatialAudio } from "./audio-engine.js?v=6.0";
+    import { createBlizzardFX } from "./fx-blizzard.js?v=6.2";
+    import { createBlizzardAudio } from "./audio-blizzard.js?v=7.0";
     import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
     import { createBluehourAudio } from "./audio-bluehour.js?v=1.0";
     import { createOrangeFX } from "./fx-orange.js?v=2.1";
     import { createOrangeAudio } from "./audio-orange.js?v=1.0";
-    import { createBlizzardFX } from "./fx-blizzard.js?v=4.1";
-    import { createBlizzardAudio } from "./audio-blizzard.js?v=4.0";
 
     const $ = (id) => document.getElementById(id);
     const canvas = $("view");
-    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia("(pointer: coarse)").matches;
+    const params = new URLSearchParams(location.search);
+
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 2000);
-    // sortRadial: false enforces exact view-Z sorting matching gsplat 1:1 with zero wide-FOV shadow pop-through!
-    scene.add(new SparkRenderer({ renderer, sortRadial: false }));
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setClearColor(0x07090e, 1);
 
-    const controls = new SparkControls({ canvas });
+    const scene = new THREE.Scene();
+    const spark = new SparkRenderer({ renderer, sortRadial: false });
+    scene.add(spark);
+
+    const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 500);
     const rig = new THREE.Object3D();
     rig.add(camera);
     scene.add(rig);
 
-    const useHalfFloat = Boolean(
-      renderer.extensions.has("EXT_color_buffer_float") ||
-      renderer.extensions.has("EXT_color_buffer_half_float")
+    let sceneRT = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(innerWidth * renderer.getPixelRatio())),
+      Math.max(1, Math.floor(innerHeight * renderer.getPixelRatio())),
+      { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }
     );
-    const sceneRT = new THREE.WebGLRenderTarget(1, 1, {
-      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
-      format: THREE.RGBAFormat, type: useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      depthBuffer: true, stencilBuffer: false,
-    });
     sceneRT.texture.colorSpace = THREE.NoColorSpace;
-    window.splatkit = { THREE, scene, rig, camera, controls, renderer, sceneRT, meshes: [] };
 
-    function resize() {
-      const r = canvas.getBoundingClientRect();
-      renderer.setSize(r.width, r.height, false);
-      const dpr = renderer.getPixelRatio();
-      sceneRT.setSize(Math.max(1, Math.floor(r.width * dpr)), Math.max(1, Math.floor(r.height * dpr)));
-      camera.aspect = r.width / Math.max(1, r.height);
-      camera.updateProjectionMatrix();
-    }
-    new ResizeObserver(resize).observe(canvas);
-    resize();
+    const controls = new SparkControls({ canvas });
+    controls.pointerControls.slideSpeed = 0.008;
+    controls.pointerControls.scrollSpeed = 0.004;
+    controls.fpsMovement.moveSpeed = 3.0;
 
     function resetView() {
-      rig.position.set(0, 0, 0); rig.quaternion.identity();
-      camera.position.set(0, 0, 0); camera.quaternion.identity();
+      rig.position.set(0, 0, 0);
+      rig.quaternion.identity();
+      camera.position.set(0, 0, 0);
+      camera.quaternion.identity();
+      if (controls.pointerControls?.rotateEuler) controls.pointerControls.rotateEuler.set(0, 0, 0);
     }
-    $("bReset").onclick = resetView;
-    $("bFull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-    $("bSplash").onclick = () => { $("envSplash").classList.remove("hidden"); };
 
-    // Virtual Mobile Touch Joystick + Elevation Controls
+    $("bReset").onclick = () => { resetView(); canvas.focus(); };
+    $("bFull").onclick = () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.();
+    };
+    $("bSplash").onclick = () => { $("envSplash").classList.remove("hidden"); };
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight, false);
+      const dpr = renderer.getPixelRatio();
+      sceneRT.setSize(Math.max(1, Math.floor(innerWidth * dpr)), Math.max(1, Math.floor(innerHeight * dpr)));
+    });
+
+    window.splatkit = { scene, camera, rig, controls, renderer, spark, meshes: [], resetView };
+
+    // Virtual touch joystick + elevation for mobile phones
     const joyEl = $("joy"), knobEl = $("joyKnob");
     let joyPtr = null, joyX = 0, joyY = 0, elevY = 0;
-    const syncExtra = () => controls.fpsMovement.extraMove.set(joyX, elevY, joyY);
+    const syncExtra = () => { controls.fpsMovement.extraMove.set(joyX, elevY, joyY); };
     const updateJoy = (cx, cy) => {
       const rect = joyEl.getBoundingClientRect();
       const maxR = rect.width * 0.38;
@@ -464,20 +466,22 @@
     };
     bindElev("upBtn", 1); bindElev("dnBtn", -1);
 
-    const MODELS_BASE = new URL("./models/", location.href).href;
+    // Strictly V2 models directory (never touches V1!)
+    const dayParamUrl = params.get("world") || "./models/v2/day_v2.world.json";
+    const MODELS_BASE = new URL("./", new URL(dayParamUrl, location.href)).href;
     const WORLD_META_URLS = {
-      day:      "./models/cyber_dock_44cam.world.json",
-      bluehour: "./models/bluehour_2k.world.json",
-      orange:   "./models/orange_2k.world.json",
-      blizzard: "./models/cyber_dock_blizzard.world.json",
+      day:      new URL(dayParamUrl, location.href).href,
+      bluehour: new URL("bluehour_v2.world.json", MODELS_BASE).href,
+      orange:   new URL("orange_v2.world.json", MODELS_BASE).href,
+      blizzard: new URL("blizzard_v2.world.json", MODELS_BASE).href,
     };
 
     const MODE_INFO = {
-      day:      { kind: "day",      title: "Cyber-Dock · Daytime",           envBtn: null,      sub: "44-Cam Master · Live Steam, Smoke & Sparks" },
-      rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",   sub: "Live SSR Puddles, Lightning & 3D Thunder" },
-      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: null,      sub: "V2 Ultra-Sharp 5.0M · Live Steam, Wire Sparks & 3D Audio" },
-      orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange 2K",  envBtn: "SHIMMER", sub: "V2 Ultra-Sharp 5.0M · Heat Shimmer + Fallout + Geiger" },
-      blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard 2K",envBtn: "ICE FX",  sub: "2K 3DGS · 3D Icicles + Swirling Snow + Arctic Wind" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock V2 · Blue-Hour Dusk",    envBtn: null,      sub: "V2 Hyper-Detail 5.0M · Clean-Plate Steam, Sparks & 3D Audio" },
+      orange:   { kind: "orange",   title: "Cyber-Dock V2 · BR2049 Orange Dust", envBtn: null,      sub: "V2 Hyper-Detail 5.0M · Clean-Plate Smoke, Wire Sparks & Geiger Audio" },
+      blizzard: { kind: "blizzard", title: "Cyber-Dock V2 · Frozen Blizzard",    envBtn: "ICE FX",  sub: "V2 Hyper-Detail 5.0M · 3D Icicles, Snow & Howling Arctic Wind" },
+      rain:     { kind: "day",      title: "Cyber-Dock V2 · Thunderstorm Rain",  envBtn: "STORM",   sub: "V2 Hyper-Detail 5.0M · Live SSR Puddles, Lightning & 3D Thunder" },
+      day:      { kind: "day",      title: "Cyber-Dock V2 · Daytime Industrial", envBtn: null,      sub: "V2 Hyper-Detail 5.0M · 1:1 Hub Arms · Clean-Plate Steam & Sparks" },
     };
 
     const metas = {};
@@ -489,7 +493,8 @@
     let activeMode = "bluehour";
     let loadedKind = null;
     let fxEnabled = true;
-    let envFxOn = { rain: true, bluehour: false, orange: true, blizzard: true };
+    // Keep Dusk Pass-2 flicker OFF and Orange Pass-2 shimmer OFF (razor-sharp native 3DGS + live 3D FX & audio!)
+    let envFxOn = { rain: true, bluehour: false, orange: false, blizzard: true };
     let audioDesired = true;
     let entered = false;
     let loadToken = 0;
@@ -519,8 +524,8 @@
           eng = createBluehourFX(fxConfig, {
             isMobile, depthBuffer,
             fluidBaseDir: MODELS_BASE,
-            iceMaskUrl: "./models/blizzard_ice_mask.webp",
-            envMapUrl: "./models/bluehour_env.webp?v=2.1",
+            iceMaskUrl: new URL("v2_blizzard_ice_mask.webp", MODELS_BASE).href,
+            envMapUrl: new URL("v2_bluehour_env.webp", MODELS_BASE).href,
             sceneLights: lightsMap.bluehour,
             onSparkArc,
           });
@@ -535,8 +540,8 @@
           eng = createBlizzardFX(fxConfig, {
             isMobile, depthBuffer,
             fluidBaseDir: MODELS_BASE,
-            iceMaskUrl: "./models/blizzard_ice_mask.webp",
-            envMapUrl: "./models/blizzard_env.webp",
+            iceMaskUrl: new URL("v2_blizzard_ice_mask.webp", MODELS_BASE).href,
+            envMapUrl: new URL("v2_blizzard_env.webp", MODELS_BASE).href,
             blizzardLights: lightsMap.blizzard,
             onSparkArc,
           });
@@ -569,7 +574,7 @@
       bFx.hidden = !entered;
       bAudio.hidden = !entered;
       bFx.classList.toggle("on", fxEnabled);
-      bFx.textContent = fxEnabled ? "FX: ON" : "FX: OFF";
+      bFx.textContent = fxEnabled ? "FX: LIVE" : "FX: OFF";
       if (entered && info.envBtn) {
         bEnvFx.hidden = false;
         bEnvFx.dataset.mode = activeMode;
@@ -580,7 +585,7 @@
         bEnvFx.hidden = true;
       }
       bAudio.classList.toggle("on-audio", audioDesired);
-      bAudio.textContent = audioDesired ? (activeMode === "orange" ? "GEIGER: ON" : "AUDIO: ON") : "AUDIO: OFF";
+      bAudio.textContent = audioDesired ? (activeMode === "orange" ? "GEIGER: ON" : "3D AUDIO: ON") : "3D AUDIO: OFF";
       document.querySelectorAll(".env-pill").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.mode === activeMode);
       });
@@ -627,7 +632,8 @@
       if (loadedKind === kind && window.splatkit.meshes.length > 0) return;
       const myToken = ++loadToken;
       if (!metas[kind]) {
-        const r = await fetch(WORLD_META_URLS[kind] + "?t=" + Date.now());
+        const sep = WORLD_META_URLS[kind].includes("?") ? "&" : "?";
+        const r = await fetch(WORLD_META_URLS[kind] + sep + "t=" + Date.now());
         if (!r.ok) throw new Error(`HTTP ${r.status} loading ${kind}`);
         metas[kind] = await r.json();
       }
@@ -638,7 +644,7 @@
 
       const m = new THREE.Matrix4().set(...meta.matrix.flat());
       controls.fpsMovement.moveSpeed = Math.max(0.05, (meta.move_scale || 1) * 0.6);
-      const worldBase = new URL("./", new URL(WORLD_META_URLS[kind], location.href)).href;
+      const worldBase = new URL("./", WORLD_META_URLS[kind]).href;
       const chunks = Array.isArray(meta.chunks) && meta.chunks.length ? meta.chunks : [meta.splat];
       const total = chunks.length;
 
@@ -669,7 +675,7 @@
           try { mesh.dispose?.(); } catch {}
           if (myToken !== loadToken) return;
           if (loadedChunks === 0) throw err;
-          $("wSub").textContent = `${(loadedSplats / 1e6).toFixed(2)}M splats · mobile VRAM cap`;
+          $("wSub").textContent = `${(loadedSplats / 1e6).toFixed(2)}M splats · device VRAM cap`;
           $("streamBar").style.display = "none";
           break;
         }
@@ -707,21 +713,20 @@
       $("wName").textContent = MODE_INFO[mode].title;
       if (loadedKind === kind) $("wSub").textContent = MODE_INFO[mode].sub;
 
-      // Keep URL query ?mode=... updated cleanly for easy bookmarking/sharing on phone!
+      try { window.parent?.postMessage({ type: "cyberdock-mode", mode }, "*"); } catch {}
       try {
-        const u = new URL(location.href);
-        u.searchParams.set("mode", mode);
-        history.replaceState(null, "", u.toString());
+        if (window.self === window.top) {
+          const u = new URL(location.href);
+          u.searchParams.set("mode", mode);
+          history.replaceState(null, "", u.toString());
+        }
       } catch {}
 
       applyFxState();
       syncUI();
       if (audioDesired) {
-        if (fromUserGesture) {
-          syncAudio().catch(() => {});
-        } else {
-          armAutoAudioUnlock();
-        }
+        if (fromUserGesture) syncAudio().catch(() => {});
+        else armAutoAudioUnlock();
       }
       if (!preserveView) resetView();
       if (loadedKind !== kind || window.splatkit.meshes.length === 0) {
@@ -754,7 +759,7 @@
           } else if (kind === "bluehour") {
             aud.update(dt, fx.simTime, camera, { dusk: fx.duskFactor, fxEnabled: fx.enabled, neonFlicker: fx.neonFlicker, leftFlicker: fx.leftFlicker });
           } else if (kind === "orange") {
-            aud.update(dt, fx.simTime, camera, { rad: fx.radFactor, fxEnabled: fx.enabled, hotVents: fx.hotVents });
+            aud.update(dt, fx.simTime, camera, { rad: fx.enabled ? 1.0 : 0.0, fxEnabled: fx.enabled, hotVents: fx.hotVents });
           } else if (kind === "blizzard") {
             aud.update(dt, fx.simTime, camera, { blizzard: fx.blizzardFactor, fxEnabled: fx.enabled, redFlicker: fx.redFlicker });
           }
@@ -765,23 +770,23 @@
         renderer.setRenderTarget(sceneRT);
         renderer.render(scene, camera);
         renderer.setRenderTarget(null);
-        if (kind === "day")           fx.renderWeatherPass(renderer, camera, sceneRT.texture);
-        else if (kind === "blizzard") fx.renderBlizzardPass(renderer, camera, sceneRT.texture);
-        else                          fx.renderPostPass(renderer, camera, sceneRT.texture);
+        if (kind === "day")            fx.renderWeatherPass(renderer, camera, sceneRT.texture);
+        else if (kind === "blizzard")  fx.renderBlizzardPass(renderer, camera, sceneRT.texture);
+        else                           fx.renderPostPass(renderer, camera, sceneRT.texture);
       } else {
         renderer.setRenderTarget(null);
         renderer.render(scene, camera);
       }
     });
 
-    // Preload shared FX config, depth map & all 3 light JSONs in parallel
+    // Preload V2 FX config, high-res depth occluder & all 3 V2 light maps
     try {
       const [fxRes, depthRes, bhLRes, orLRes, blLRes] = await Promise.all([
-        fetch("./models/cyber_dock_44cam.fx.json?t=" + Date.now()),
-        fetch("./models/cyber_dock_44cam.depth_hi.bin?v=3").catch(() => null),
-        fetch("./models/bluehour_lights.json?t=" + Date.now()).catch(() => null),
-        fetch("./models/orange_lights.json?t=" + Date.now()).catch(() => null),
-        fetch("./models/blizzard_lights.json?t=" + Date.now()).catch(() => null),
+        fetch(new URL("cyber_dock_v2.fx.json?t=" + Date.now(), MODELS_BASE).href),
+        fetch(new URL("cyber_dock_v2.depth_hi.bin?v=1", MODELS_BASE).href).catch(() => null),
+        fetch(new URL("v2_bluehour_lights.json?t=" + Date.now(), MODELS_BASE).href).catch(() => null),
+        fetch(new URL("v2_orange_lights.json?t=" + Date.now(), MODELS_BASE).href).catch(() => null),
+        fetch(new URL("v2_blizzard_lights.json?t=" + Date.now(), MODELS_BASE).href).catch(() => null),
       ]);
       if (fxRes.ok) fxConfig = await fxRes.json();
       if (depthRes && depthRes.ok) depthBuffer = await depthRes.arrayBuffer();
@@ -789,19 +794,16 @@
       if (orLRes && orLRes.ok) lightsMap.orange   = (await orLRes.json()).lights || [];
       if (blLRes && blLRes.ok) lightsMap.blizzard = (await blLRes.json()).lights || [];
 
-      const qMode = (new URLSearchParams(location.search).get("mode") || "").toLowerCase();
+      const qMode = (params.get("mode") || "").toLowerCase();
       if (qMode && MODE_INFO[qMode]) {
         await switchMode(qMode, { fromUserGesture: false, preserveView: false });
-      } else {
-        // Warm Blue-Hour Dusk behind the splash on desktop; on mobile wait for user tap so we don't burn data/RAM on an unchosen world!
-        if (!isMobile) {
-          ensureFxAndAudio("bluehour");
-          loadWorldKind("bluehour", false).catch(() => {});
-        }
+      } else if (!isMobile) {
+        ensureFxAndAudio("bluehour");
+        loadWorldKind("bluehour", false).catch(() => {});
       }
     } catch (e) {
       $("loading").classList.remove("hidden");
-      $("loadTxt").textContent = "Error initializing viewer: " + (e?.message || e);
+      $("loadTxt").textContent = "Could not load Cyber-Dock V2: " + (e?.message || e);
       $("loadSub").textContent = "";
     }
   </script>

@@ -795,7 +795,8 @@
                     });
                 };
 
-                const requestedId = pageUrl.searchParams.get('model') || catalog.default || models[0].id;
+                const rawRequestedId = pageUrl.searchParams.get('model') || catalog.default || models[0].id;
+                const requestedId = rawRequestedId === 'cyber_dock_v2' ? 'cyber_dock_360' : rawRequestedId;
                 const initial = models.find((m) => m.id === requestedId) || models[0];
                 currentModelId = initial.id;
 

@@ -2,26 +2,14 @@
   "default": "troll_walk_4d",
   "models": [
     {
-      "id": "cyber_dock_v2",
+      "id": "cyber_dock_360",
       "title": "Cyber-Dock 360° V2",
       "badge": "V2 · 5X",
-      "meta": "V2 Hyper-Detail 3DGS · 1:1 Hub Arms · Clean-Plate VFX · Dusk · Orange · Blizzard · Rain · Day",
+      "meta": "V2 Hyper-Detail 3DGS · 1:1 Hub Arms · Clean-Plate VFX · Dusk · Orange · Blizzard · Rain · Day · 3D Audio",
       "thumb": "thumbs/cyber_dock_v2_360.webp",
-      "content": "../models/v2/day_v2.world.json?v=1",
-      "worldMeta": "../models/v2/day_v2.world.json?v=1",
+      "content": "../models/v2/day_v2.world.json?v=2",
+      "worldMeta": "../models/v2/day_v2.world.json?v=2",
       "worldPage": "v2.html",
-      "sogstrot": "0,0,0",
-      "noanim": true,
-      "world": true
-    },
-    {
-      "id": "cyber_dock_360",
-      "title": "Cyber-Dock 360°",
-      "badge": "360° · 5X",
-      "meta": "360° Walkable 3DGS · Blue-Hour Dusk · BR2049 Orange · 2K Blizzard · Rain · Daytime · 3D Audio",
-      "thumb": "thumbs/cyber_dock_360.webp",
-      "content": "../models/cyber_dock_44cam.world.json?v=4",
-      "worldMeta": "../models/cyber_dock_44cam.world.json?v=4",
       "sogstrot": "0,0,0",
       "noanim": true,
       "world": true

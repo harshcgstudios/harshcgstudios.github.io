@@ -272,11 +272,11 @@
       <button type="button" class="splash-card featured" data-mode="orange">
         <div class="splash-thumb-wrap">
           <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock V2 BR2049 Orange Dust" />
-          <span class="splash-badge">V2 HYPER · 5.0M · HEAT SHIMMER</span>
+          <span class="splash-badge">V2 HYPER · 5.0M · GEIGER AUDIO</span>
         </div>
         <div class="splash-body">
           <h2>BR2049 · Radioactive Orange Dust V2</h2>
-          <p>Cohesive monochrome burnt-orange dust haze, crisp mechanical arms, live GPU skyline heat shimmer, drifting fallout ash &amp; Geiger audio.</p>
+          <p>Cohesive monochrome burnt-orange dust haze, crisp mechanical arms, live 3D chimney smoke, wire sparks &amp; proximity Geiger audio.</p>
           <div class="splash-cta"><span>Enter Orange Dust V2</span><span>→</span></div>
         </div>
       </button>
@@ -284,11 +284,11 @@
       <button type="button" class="splash-card" data-mode="blizzard">
         <div class="splash-thumb-wrap">
           <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Cyber-Dock V2 Frozen Blizzard" />
-          <span class="splash-badge">V2 HYPER · 5.0M · 3D AUDIO</span>
+          <span class="splash-badge">V2 HYPER · 5.0M · HOWLING WIND</span>
         </div>
         <div class="splash-body">
           <h2>Frozen Blizzard V2</h2>
-          <p>Sculpted snowdrifts, glowing skyline signs, crisp hanging icicles, swirling blizzard snow &amp; Arctic wind.</p>
+          <p>Sculpted snowdrifts, glowing skyline signs, crisp hanging icicles, swirling snow &amp; howling Arctic wind.</p>
           <div class="splash-cta"><span>Enter Blizzard V2</span><span>→</span></div>
         </div>
       </button>
@@ -378,7 +378,7 @@
     import { createCyberDockFX } from "./fx-engine.js?v=6.0";
     import { createSpatialAudio } from "./audio-engine.js?v=6.0";
     import { createBlizzardFX } from "./fx-blizzard.js?v=6.2";
-    import { createBlizzardAudio } from "./audio-blizzard.js?v=6.0";
+    import { createBlizzardAudio } from "./audio-blizzard.js?v=7.0";
     import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
     import { createBluehourAudio } from "./audio-bluehour.js?v=1.0";
     import { createOrangeFX } from "./fx-orange.js?v=2.1";
@@ -478,8 +478,8 @@
 
     const MODE_INFO = {
       bluehour: { kind: "bluehour", title: "Cyber-Dock V2 · Blue-Hour Dusk",    envBtn: null,      sub: "V2 Hyper-Detail 5.0M · Clean-Plate Steam, Sparks & 3D Audio" },
-      orange:   { kind: "orange",   title: "Cyber-Dock V2 · BR2049 Orange Dust", envBtn: "SHIMMER", sub: "V2 Hyper-Detail 5.0M · GPU Heat Shimmer + Fallout + Geiger" },
-      blizzard: { kind: "blizzard", title: "Cyber-Dock V2 · Frozen Blizzard",    envBtn: "ICE FX",  sub: "V2 Hyper-Detail 5.0M · 3D Icicles + Swirling Snow + Arctic Wind" },
+      orange:   { kind: "orange",   title: "Cyber-Dock V2 · BR2049 Orange Dust", envBtn: null,      sub: "V2 Hyper-Detail 5.0M · Clean-Plate Smoke, Wire Sparks & Geiger Audio" },
+      blizzard: { kind: "blizzard", title: "Cyber-Dock V2 · Frozen Blizzard",    envBtn: "ICE FX",  sub: "V2 Hyper-Detail 5.0M · 3D Icicles, Snow & Howling Arctic Wind" },
       rain:     { kind: "day",      title: "Cyber-Dock V2 · Thunderstorm Rain",  envBtn: "STORM",   sub: "V2 Hyper-Detail 5.0M · Live SSR Puddles, Lightning & 3D Thunder" },
       day:      { kind: "day",      title: "Cyber-Dock V2 · Daytime Industrial", envBtn: null,      sub: "V2 Hyper-Detail 5.0M · 1:1 Hub Arms · Clean-Plate Steam & Sparks" },
     };
@@ -493,8 +493,8 @@
     let activeMode = "bluehour";
     let loadedKind = null;
     let fxEnabled = true;
-    // Blue-Hour Dusk intentionally keeps Pass-2 flicker OFF (clean crisp twilight + live 3D steam/sparks/audio)
-    let envFxOn = { rain: true, bluehour: false, orange: true, blizzard: true };
+    // Keep Dusk Pass-2 flicker OFF and Orange Pass-2 shimmer OFF (razor-sharp native 3DGS + live 3D FX & audio!)
+    let envFxOn = { rain: true, bluehour: false, orange: false, blizzard: true };
     let audioDesired = true;
     let entered = false;
     let loadToken = 0;
@@ -759,7 +759,7 @@
           } else if (kind === "bluehour") {
             aud.update(dt, fx.simTime, camera, { dusk: fx.duskFactor, fxEnabled: fx.enabled, neonFlicker: fx.neonFlicker, leftFlicker: fx.leftFlicker });
           } else if (kind === "orange") {
-            aud.update(dt, fx.simTime, camera, { rad: fx.radFactor, fxEnabled: fx.enabled, hotVents: fx.hotVents });
+            aud.update(dt, fx.simTime, camera, { rad: fx.enabled ? 1.0 : 0.0, fxEnabled: fx.enabled, hotVents: fx.hotVents });
           } else if (kind === "blizzard") {
             aud.update(dt, fx.simTime, camera, { blizzard: fx.blizzardFactor, fxEnabled: fx.enabled, redFlicker: fx.redFlicker });
           }
