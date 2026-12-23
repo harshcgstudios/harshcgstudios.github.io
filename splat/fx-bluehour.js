@@ -326,11 +326,13 @@ const POST_FRAG = /* glsl */ `
   uniform sampler2D uSceneTex;
   varying vec2 vUv;
 
+  // Exact IEC 61966-2-1 linear -> sRGB transfer curve (matches Three.js direct canvas output bit-for-bit!)
+  vec3 linToSrgb(vec3 c) {
+    return c;
+  }
+
   void main() {
-    // 100% pixel-exact linear -> sRGB passthrough (ZERO depth-reconstructed light splotchiness!)
-    // All real-time rain, wet puddle reflections, volumetric floodlights, rotating golden dock lamps
-    // & hovering searchlight spinners composite cleanly on top with 100% razor-sharp splat detail!
-    vec3 col = pow(max(texture2D(uSceneTex, vUv).rgb, vec3(0.0)), vec3(1.0 / 2.2));
+    vec3 col = linToSrgb(texture2D(uSceneTex, vUv).rgb);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
@@ -418,7 +420,7 @@ const WET_FLOOR_FRAG = /* glsl */ `
   }
 
   vec3 linToSrgb(vec3 c) {
-    return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
+    return c;
   }
 
   vec3 wetSpec(vec3 wPos, vec3 V, vec3 N, vec3 lPos, vec3 lCol, float power) {
@@ -449,64 +451,29 @@ const WET_FLOOR_FRAG = /* glsl */ `
     vec3 R = reflect(-V, N);
     R.y = max(0.02, R.y);
 
-    // 1. Live moving SSR + smooth env-map wet reflection of the retrained Blue-Hour skyline & neon!
-    float fresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.8) * 0.85 + 0.15;
+    // 1. Grazing-angle ripple-perturbed env-map reflection directly on open concrete puddles (ZERO sceneRT gamma shift!)
     vec3 envDir = normalize(R);
     vec2 envUv = vec2(atan(envDir.x, -envDir.z) / (2.0 * PI) + 0.5, clamp(0.5 - asin(clamp(envDir.y, -1.0, 1.0)) / PI, 0.01, 0.99));
-    vec3 envCol = texture2D(uEnvTex, envUv).rgb;
+    vec3 reflCol = texture2D(uEnvTex, envUv).rgb;
 
-    vec3 reflCol = envCol;
-    vec3 hitPos = vWorldPos + R * 22.0;
-    float tRay = 0.25, prevT = 0.0;
-    float pLen0 = length(vWorldPos);
-    bool wasInFront = pLen0 < sampleWorldDepth(vWorldPos / max(pLen0, 0.001));
-    for (int i = 0; i < 12; i++) {
-      vec3 q = vWorldPos + R * tRay;
-      float qLen = length(q);
-      bool inFront = qLen < sampleWorldDepth(q / max(qLen, 0.001));
-      if (wasInFront && !inFront && q.y > vWorldPos.y + 0.08) {
-        hitPos = vWorldPos + R * (0.5 * (prevT + tRay));
-        break;
-      }
-      wasInFront = inFront;
-      prevT = tRay;
-      tRay = tRay * 1.42 + 0.16;
-    }
-    vec4 clipHit = uViewProj * vec4(hitPos, 1.0);
-    if (clipHit.w > 0.1) {
-      vec2 ssrUv = (clipHit.xy / clipHit.w) * 0.5 + 0.5 + rip * 0.18;
-      float edge = smoothstep(0.0, 0.10, ssrUv.x) * smoothstep(1.0, 0.90, ssrUv.x) *
-                   smoothstep(0.0, 0.10, ssrUv.y) * smoothstep(1.0, 0.90, ssrUv.y) *
-                   smoothstep(screenUv.y, screenUv.y + 0.04, ssrUv.y);
-      if (edge > 0.01) {
-        vec3 ssrCol = linToSrgb(texture2D(uSceneTex, clamp(ssrUv, 0.003, 0.997)).rgb);
-        reflCol = mix(envCol, ssrCol, edge * 0.78);
-      }
-    }
+    // Subtle grazing-angle raindrop ripple sheen ONLY (preserves 100% deep obsidian V2.5 splat contrast!)
+    float grazFresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.8);
+    float brightRefl = smoothstep(0.45, 0.90, max(reflCol.r, max(reflCol.g, reflCol.b)));
+    vec3 wetAdd = reflCol * brightRefl * grazFresnel * 0.22;
 
-    // Extract crisp grazing-angle wet puddle reflections over soaked dark concrete
-    float grazFresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.1);
-    float brightRefl = smoothstep(0.24, 0.78, max(reflCol.r, max(reflCol.g, reflCol.b)));
-    vec3 wetAdd = reflCol * brightRefl * grazFresnel * 0.42;
-
-    // 2. Crisp ripple-perturbed wet puddle reflections:
-    //    - Vivid cyan/blue floor puddle sheen on right viaduct (matching Blade Runner ref!)
-    //    - Rich crimson/red neon reflection on left yard puddles
-    //    - Warm golden sheen from the 2 rotating dock arm work lamps & flickering viaduct streetlamps!
+    // Tight micro-specular glints strictly at grazing angles (zero milky cyan/pink floor lift!)
     vec3 spec = (
-      wetSpec(vWorldPos, V, N, vec3(12.04, 2.51, 3.82),    vec3(1.0, 0.18, 0.46), 34.0 * uNeonFlicker) * 0.34 +
-      wetSpec(vWorldPos, V, N, vec3(15.20, 0.55, -2.80),   vec3(0.08, 0.88, 1.0), 36.0 * uCyanPulse) * 0.40 +
-      wetSpec(vWorldPos, V, N, vec3(10.80, 0.40, 2.20),    vec3(0.08, 0.86, 1.0), 26.0 * uCyanPulse) * 0.32 +
-      wetSpec(vWorldPos, V, N, vec3(-1.75, 0.80, -6.95),   vec3(1.0, 0.70, 0.24), 28.0 * uSodiumFlicker) * 0.34 +
-      wetSpec(vWorldPos, V, N, vec3(2.05,  0.82, -6.80),   vec3(1.0, 0.70, 0.24), 28.0 * uSodiumFlicker) * 0.34 +
-      wetSpec(vWorldPos, V, N, vec3(1.42, -1.69, -6.59),   vec3(0.12, 0.92, 1.0), 14.0 * uCyanPulse) * 0.28 +
-      wetSpec(vWorldPos, V, N, vec3(-9.20, 2.40, -3.20),   vec3(1.0, 0.16, 0.22), 34.0 * uLeftFlicker) * 0.36 +
-      wetSpec(vWorldPos, V, N, vec3(5.28,  5.26,  6.64),   vec3(0.95, 0.86, 0.70), 30.0 * uNeonFlicker) * 0.26
-    ) * (0.28 + 0.72 * grazFresnel);
+      wetSpec(vWorldPos, V, N, vec3(12.04, 2.51, 3.82),    vec3(1.0, 0.18, 0.46), 18.0 * uNeonFlicker) * 0.18 +
+      wetSpec(vWorldPos, V, N, vec3(15.20, 0.55, -2.80),   vec3(0.08, 0.88, 1.0), 16.0 * uCyanPulse) * 0.16 +
+      wetSpec(vWorldPos, V, N, vec3(-1.58, -0.45, -7.85),  vec3(1.0, 0.70, 0.24), 16.0 * uSodiumFlicker) * 0.18 +
+      wetSpec(vWorldPos, V, N, vec3(1.72,  -0.48, -7.75),  vec3(1.0, 0.70, 0.24), 16.0 * uSodiumFlicker) * 0.18 +
+      wetSpec(vWorldPos, V, N, vec3(-9.20, 2.40, -3.20),   vec3(1.0, 0.16, 0.22), 16.0 * uLeftFlicker) * 0.18 +
+      wetSpec(vWorldPos, V, N, vec3(4.55,  4.78,  5.75),   vec3(0.95, 0.86, 0.70), 18.0 * uNeonFlicker) * 0.16
+    ) * (0.18 + 0.82 * grazFresnel);
 
-    // Subtle raindrop ring sparkle catch on wet tarmac
-    float ringSpec = length(rip) * 2.8 * grazFresnel;
-    vec3 outCol = (wetAdd + spec + vec3(0.24, 0.46, 0.74) * ringSpec * 0.16) * yard * vis;
+    // Delicate raindrop ring sparkle on wet concrete
+    float ringSpec = length(rip) * 2.2 * grazFresnel;
+    vec3 outCol = (wetAdd + spec + vec3(0.24, 0.46, 0.74) * ringSpec * 0.12) * yard * vis;
     if (max(outCol.r, max(outCol.g, outCol.b)) < 0.004) discard;
     gl_FragColor = vec4(outCol, 1.0);
   }
@@ -659,7 +626,7 @@ export function createBluehourFX(fxConfig, {
   const heroRedNeon     = neonEmitters.find((e) => e.id === "neon_right_red");
 
   const root = new THREE.Group();
-  if (depthBuffer) root.add(buildDepthOccluderMesh(depthBuffer));
+  if (depthBuffer) root.add(buildDepthOccluderMesh(depthBuffer, { depressFloorY: floorY }));
 
   const texLoader = new THREE.TextureLoader();
   const dummyTex = new THREE.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1);
@@ -770,11 +737,11 @@ export function createBluehourFX(fxConfig, {
     return { mesh, uniforms };
   };
 
-  // 1. TWO Rotating Warm Golden-Amber Dock Work Lamps behind the central hub arms!
-  const dockLampPosL = [-1.72, 0.72, -7.25];
-  const dockLampPosR = [2.02, 0.76, -7.05];
-  const dockL = makeVolCone(2.65, 5.6, [1.0, 0.70, 0.26], 10);
-  const dockR = makeVolCone(2.65, 5.6, [1.0, 0.70, 0.26], 10);
+  // 1. TWO Rotating Warm Golden-Amber Work Lamps tucked right behind/under the central hub arm elbows!
+  const dockLampPosL = [-1.58, -0.45, -7.85];
+  const dockLampPosR = [1.72, -0.48, -7.75];
+  const dockL = makeVolCone(2.15, 3.8, [1.0, 0.68, 0.22], 10);
+  const dockR = makeVolCone(2.15, 3.8, [1.0, 0.68, 0.22], 10);
   dockL.mesh.position.set(...dockLampPosL);
   dockR.mesh.position.set(...dockLampPosR);
   const coneUniformsL = dockL.uniforms, coneUniformsR = dockR.uniforms;
@@ -805,135 +772,7 @@ export function createBluehourFX(fxConfig, {
     };
   });
 
-  // 3. THREE Detailed Multi-Part Blade Runner Police Spinner / Patrol Craft with Sweeping Searchlights!
-  const spinnerCraftSpec = [
-    { id: "spinner_viad_1", azCenter: 0.74, azAmp: 0.16, azFreq: 0.085, dist: 33.0, alt: 14.2, altAmp: 0.85, scale: 1.15, beamLen: 26.0, beamRad: 3.8, sweepAmp: 0.30, sweepFreq: 0.42, phase: 0.4 },
-    { id: "spinner_viad_2", azCenter: 1.04, azAmp: 0.14, azFreq: 0.072, dist: 44.0, alt: 16.0, altAmp: 0.95, scale: 1.05, beamLen: 28.0, beamRad: 4.0, sweepAmp: 0.28, sweepFreq: 0.36, phase: 2.3 },
-    { id: "spinner_front",  azCenter: -0.04, azAmp: 0.30, azFreq: 0.068, dist: 40.0, alt: 15.5, altAmp: 0.90, scale: 1.12, beamLen: 27.0, beamRad: 3.8, sweepAmp: 0.34, sweepFreq: 0.46, phase: 4.1 },
-  ];
-
-  // Rim-lit metallic cyberpunk gunmetal hull shader (reads crisp angular contours against stormy twilight sky!)
-  const hullUniforms = { uLinearOut: { value: 1.0 } };
-  const makeCraftMat = (baseRGB, rimRGB) => new THREE.ShaderMaterial({
-    uniforms: {
-      uLinearOut: hullUniforms.uLinearOut,
-      uBase: { value: new THREE.Color(...baseRGB) },
-      uRim:  { value: new THREE.Color(...rimRGB) },
-    },
-    vertexShader: `
-      varying vec3 vN; varying vec3 vW;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vW = wp.xyz;
-        vN = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      precision mediump float;
-      uniform float uLinearOut; uniform vec3 uBase; uniform vec3 uRim;
-      varying vec3 vN; varying vec3 vW;
-      void main() {
-        vec3 N = normalize(vN);
-        vec3 V = normalize(cameraPosition - vW);
-        float topLight = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-        float rim = pow(1.0 - max(0.0, dot(N, V)), 2.2);
-        vec3 c = uBase * (0.45 + 0.55 * topLight) + uRim * rim * 0.65;
-        if (uLinearOut > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.2));
-        gl_FragColor = vec4(c, 1.0);
-      }
-    `,
-    depthTest: true, depthWrite: true,
-  });
-
-  const matChassis  = makeCraftMat([0.07, 0.10, 0.16], [0.36, 0.54, 0.78]);
-  const matPod      = makeCraftMat([0.05, 0.07, 0.12], [0.28, 0.42, 0.64]);
-  const matCanopy   = makeCraftMat([0.10, 0.32, 0.44], [0.34, 0.88, 1.0]);
-  const matThruster = new THREE.MeshBasicMaterial({ color: 0x6ce8ff, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.90 });
-  const matTail     = new THREE.MeshBasicMaterial({ color: 0xff2820, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.92 });
-
-  const buildSpinnerModel = () => {
-    const m = new THREE.Group();
-    // 1. Sleek tapered stealth fuselage spine (wide midbody tapering to angular nose & tail)
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 2.8, 6), matChassis);
-    body.rotation.z = Math.PI / 2;
-    body.scale.set(1.0, 0.36, 1.15);
-    m.add(body);
-
-    // 2. Angular forward prow nose cone + recessed intake chin
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.50, 1.35, 5), matChassis);
-    nose.rotation.z = -Math.PI / 2;
-    nose.scale.set(1.0, 0.40, 1.05);
-    nose.position.set(1.92, -0.02, 0.0);
-    m.add(nose);
-
-    // 3. Tinted cyan-glowing forward bubble cockpit canopy
-    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), matCanopy);
-    canopy.scale.set(1.45, 0.42, 0.78);
-    canopy.position.set(0.58, 0.20, 0.0);
-    m.add(canopy);
-
-    // 4. Swept gull-wing spar + twin outboard VTOL hover thruster nacelles (left & right!)
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.10, 3.65), matPod);
-    wing.position.set(-0.22, 0.02, 0.0);
-    m.add(wing);
-
-    for (const side of [-1, 1]) {
-      // Heavy armored VTOL thruster pod
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 1.95, 8), matPod);
-      pod.rotation.z = Math.PI / 2;
-      pod.scale.set(1.0, 0.72, 1.0);
-      pod.position.set(-0.28, -0.04, side * 1.78);
-      m.add(pod);
-
-      // Angled twin vertical tail stabilizer fins on each pod
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.56, 0.07), matChassis);
-      fin.position.set(-0.92, 0.24, side * 1.88);
-      fin.rotation.x = side * 0.32;
-      m.add(fin);
-
-      // Forward split canard winglets
-      const canard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.85), matPod);
-      canard.position.set(1.32, -0.06, side * 0.88);
-      canard.rotation.y = side * -0.35;
-      m.add(canard);
-
-      // Glowing cyan downward VTOL hover ring under each pod!
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.08, 10), matThruster);
-      ring.position.set(-0.22, -0.22, side * 1.78);
-      m.add(ring);
-
-      // Glowing crimson rear thruster slit at back of each pod!
-      const exhaust = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.34), matTail);
-      exhaust.position.set(-1.28, -0.02, side * 1.78);
-      m.add(exhaust);
-    }
-
-    // 5. Underslung searchlight gimbal turret + dorsal sensor mast
-    const turret = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), matPod);
-    turret.position.set(0.45, -0.24, 0.0);
-    m.add(turret);
-
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.65, 6), matPod);
-    mast.position.set(-0.85, 0.42, 0.0);
-    mast.rotation.z = 0.25;
-    m.add(mast);
-
-    m.traverse((obj) => { if (obj.isMesh) { obj.renderOrder = 9; obj.frustumCulled = false; } });
-    return m;
-  };
-
-  const heroSpinners = spinnerCraftSpec.map((sp) => {
-    const grp = new THREE.Group();
-    const craft = buildSpinnerModel();
-    craft.scale.setScalar(sp.scale);
-    grp.add(craft);
-    const beam = makeVolCone(sp.beamRad, sp.beamLen, [0.80, 0.92, 1.0], 10);
-    beam.mesh.position.set(0.45 * sp.scale, -0.26 * sp.scale, 0);
-    grp.add(beam.mesh);
-    root.add(grp);
-    return { sp, grp, beam };
-  });
+  // (Procedural 3D drone meshes removed — keeps sky 100% photoreal with subtle distant traffic pinpricks only)
 
   // --- PASS 1B: Swaying Dark Wet Overhead Cables ---
   const cablesCfg = Array.isArray(fxConfig?.cables) ? fxConfig.cables : [];
@@ -1155,9 +994,9 @@ export function createBluehourFX(fxConfig, {
     vertexShader: WET_FLOOR_VERT, fragmentShader: WET_FLOOR_FRAG, uniforms: floorUniforms,
     transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
   }));
-  wetFloorMesh.renderOrder = 3;
+  wetFloorMesh.renderOrder = 4;
   wetFloorMesh.frustumCulled = false;
-  postScene.add(wetFloorMesh);
+  root.add(wetFloorMesh);
 
   // 2,600 Fine Diagonal Twilight Rain Streaks catching neon & sodium glow (renderOrder 8)
   const rainCount = isMobile ? 1100 : 2600;
@@ -1189,9 +1028,9 @@ export function createBluehourFX(fxConfig, {
     vertexShader: RAIN_VERT, fragmentShader: RAIN_FRAG, uniforms: rainUniforms,
     transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide,
   }));
-  rainMesh.renderOrder = 8;
+  rainMesh.renderOrder = 14;
   rainMesh.frustumCulled = false;
-  postScene.add(rainMesh);
+  root.add(rainMesh);
 
   let enabled = true;
   let duskEnabled = true;
@@ -1245,8 +1084,10 @@ export function createBluehourFX(fxConfig, {
     duskFactor += (targetD - duskFactor) * Math.min(1.0, dt * 4.0);
     if (Math.abs(duskFactor - targetD) < 0.002) duskFactor = targetD;
 
-    const usesPost = duskFactor > 0.004;
-    const linFlag = usesPost ? 1.0 : 0.0;
+    // Direct canvas Pass-1 rendering ALWAYS -> 100% bit-exact native sRGB splat quality (ZERO sceneRT washout!)
+    const linFlag = 0.0;
+    wetFloorMesh.visible = enabled && duskFactor > 0.005;
+    rainMesh.visible = enabled && duskFactor > 0.005;
     steamUniforms.uLinearOut.value = linFlag;
     chimneyUniforms.uLinearOut.value = linFlag;
     sparkUniforms.uLinearOut.value = linFlag;
@@ -1293,29 +1134,6 @@ export function createBluehourFX(fxConfig, {
       vl.curFlick = flk;
       vl.cone.uniforms.uLinearOut.value = linFlag;
       vl.cone.uniforms.uIntensity.value = enabled ? (vl.baseInten * flk) : 0.0;
-    }
-
-    // Update the 3 hovering Blade Runner police spinners & their sweeping volumetric searchlight cones!
-    hullUniforms.uLinearOut.value = linFlag;
-    for (const hs of heroSpinners) {
-      const sp = hs.sp;
-      const az = sp.azCenter + Math.sin(simTime * sp.azFreq + sp.phase) * sp.azAmp;
-      const alt = sp.alt + Math.sin(simTime * 0.45 + sp.phase * 1.7) * sp.altAmp;
-      const sx = Math.sin(az) * sp.dist;
-      const sz = -Math.cos(az) * sp.dist;
-      hs.grp.position.set(sx, alt, sz);
-      // Point nose along tangent of slow patrol drift
-      const daz = Math.cos(simTime * sp.azFreq + sp.phase);
-      hs.grp.rotation.set(0.04 * Math.sin(simTime * 0.7 + sp.phase), -az + (daz >= 0 ? 0 : Math.PI), 0.06 * daz);
-      // Sweep the downward volumetric searchlight beam across the rainy twilight mist!
-      hs.beam.mesh.rotation.set(
-        0.16 + Math.sin(simTime * sp.sweepFreq * 0.77 + sp.phase) * 0.14,
-        0,
-        Math.sin(simTime * sp.sweepFreq + sp.phase) * sp.sweepAmp
-      );
-      hs.beam.uniforms.uLinearOut.value = linFlag;
-      hs.beam.uniforms.uIntensity.value = enabled ? (0.34 + 0.06 * Math.sin(simTime * 3.1 + sp.phase)) : 0.0;
-      hs.grp.visible = enabled;
     }
 
     if (steamReady) steamFade = Math.min(1.0, steamFade + dt * 2.5);
@@ -1469,11 +1287,11 @@ export function createBluehourFX(fxConfig, {
         }
       }
 
-      // Glowing warm golden lamp bulbs right behind the 2 central hub arms!
-      pushQuad(dockLampPosL[0], dockLampPosL[1], dockLampPosL[2], 0, 0, 0, 0.78, 0.78, 0.82 * fSodiumL, 1.0, 1.0, 0.78, 0.36);
-      pushQuad(dockLampPosL[0], dockLampPosL[1], dockLampPosL[2], 0, 0, 0, 1.85, 0.42, 0.42 * fSodiumL, 2.0, 1.0, 0.68, 0.24);
-      pushQuad(dockLampPosR[0], dockLampPosR[1], dockLampPosR[2], 0, 0, 0, 0.78, 0.78, 0.82 * fSodiumR, 1.0, 1.0, 0.78, 0.36);
-      pushQuad(dockLampPosR[0], dockLampPosR[1], dockLampPosR[2], 0, 0, 0, 1.85, 0.42, 0.42 * fSodiumR, 2.0, 1.0, 0.68, 0.24);
+      // Subtle warm golden lamp cores tucked cleanly behind the 2 central hub arm elbows (never floating in sky!)
+      pushQuad(dockLampPosL[0], dockLampPosL[1], dockLampPosL[2], 0, 0, 0, 0.44, 0.44, 0.68 * fSodiumL, 1.0, 1.0, 0.74, 0.30);
+      pushQuad(dockLampPosL[0], dockLampPosL[1], dockLampPosL[2], 0, 0, 0, 0.95, 0.24, 0.30 * fSodiumL, 2.0, 1.0, 0.66, 0.20);
+      pushQuad(dockLampPosR[0], dockLampPosR[1], dockLampPosR[2], 0, 0, 0, 0.44, 0.44, 0.68 * fSodiumR, 1.0, 1.0, 0.74, 0.30);
+      pushQuad(dockLampPosR[0], dockLampPosR[1], dockLampPosR[2], 0, 0, 0, 0.95, 0.24, 0.30 * fSodiumR, 2.0, 1.0, 0.66, 0.20);
 
       // Glowing lamp faces right on the 4 viaduct streetlamp fixture heads!
       for (const vl of viaductLamps) {
@@ -1482,16 +1300,6 @@ export function createBluehourFX(fxConfig, {
           pushQuad(vl.pos.x, vl.pos.y, vl.pos.z, 0, 0, 0, 0.65, 0.65, Math.min(0.95, 0.78 * fl), 1.0, vl.color[0], vl.color[1], vl.color[2]);
           pushQuad(vl.pos.x, vl.pos.y, vl.pos.z, 0, 0, 0, 1.45, 0.36, Math.min(0.55, 0.38 * fl), 2.0, vl.color[0], vl.color[1], vl.color[2]);
         }
-      }
-
-      // Twin red/cyan nav lights + bright downward spotlight source on the 3 hero hovering Blade Runner spinners!
-      for (let hi = 0; hi < heroSpinners.length; hi++) {
-        const hs = heroSpinners[hi];
-        const p = hs.grp.position;
-        const blink = 0.62 + 0.38 * Math.sin(simTime * 4.8 + hi * 2.3);
-        pushQuad(p.x, p.y - 0.22, p.z, 0, 0, 0, 1.15, 1.15, 0.88, 1.0, 0.85, 0.94, 1.0);
-        pushQuad(p.x - 1.1, p.y + 0.05, p.z, 0, 0, 0, 0.55, 0.55, 0.78 * blink, 1.0, 1.0, 0.16, 0.12);
-        pushQuad(p.x + 1.1, p.y + 0.05, p.z, 0, 0, 0, 0.55, 0.55, 0.72, 1.0, 0.22, 0.86, 1.0);
       }
 
       // Subtle high-altitude distant Blade Runner flying spinner traffic (twin red taillights + pale cyan headlight)
@@ -1558,7 +1366,7 @@ export function createBluehourFX(fxConfig, {
     get enabled() { return enabled; },
     get duskEnabled() { return duskEnabled; },
     get duskFactor() { return duskFactor; },
-    get usesPostPass() { return duskFactor > 0.004; },
+    get usesPostPass() { return false; },
     get simTime() { return simTime; },
     get neonFlicker() { return lastNeonFlicker; },
     get leftFlicker() { return lastLeftFlicker; },

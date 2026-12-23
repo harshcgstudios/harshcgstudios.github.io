@@ -13,7 +13,7 @@
 //  12: Additive wire sparks, arcs, neon halos, rain splashes, viaduct drips, beacons & dust motes
 
 import * as THREE from "three";
-import { createWeatherFX } from "./fx-weather.js?v=3.0";
+import { createWeatherFX } from "./fx-weather.js?v=3.1";
 import { createLiveSparkingWires } from "./fx-live-wires.js?v=3";
 
 const smoothstep = (e0, e1, x) => {

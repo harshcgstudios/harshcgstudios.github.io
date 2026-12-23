@@ -483,8 +483,14 @@ const BLIT_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D uSceneTex;
   varying vec2 vUv;
+  vec3 linToSrgb(vec3 c) {
+    c = max(c, vec3(0.0));
+    vec3 lo = c * 12.92;
+    vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+    return mix(lo, hi, step(vec3(0.0031308), c));
+  }
   void main() {
-    vec3 c = pow(max(texture2D(uSceneTex, vUv).rgb, vec3(0.0)), vec3(1.0 / 2.2));
+    vec3 c = linToSrgb(texture2D(uSceneTex, vUv).rgb);
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
   }
 `;
