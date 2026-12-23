@@ -57,6 +57,7 @@
     .tools button.on-env[data-mode="bluehour"] { border-color: var(--dusk);   color: #f9a8d4; background: rgba(236, 72, 153, 0.16); }
     .tools button.on-env[data-mode="orange"]   { border-color: var(--orange); color: #fdba74; background: rgba(249, 115, 22, 0.18); }
     .tools button.on-audio { border-color: var(--audio); color: #6ee7b7; background: rgba(52, 211, 153, 0.15); }
+    .tools button.on-music { border-color: var(--dusk); color: #f9a8d4; background: rgba(236, 72, 153, 0.16); }
 
     /* Compact In-Viewer Thumbnail Switcher (Bottom-Right) */
     .env-dock {
@@ -271,13 +272,13 @@
 
       <button type="button" class="splash-card featured" data-mode="orange">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock BR2049 Orange Dust" />
-          <span class="splash-badge">3DGS · ORANGE DUST · GEIGER</span>
+          <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock Mars Red Dust Storm" />
+          <span class="splash-badge">3DGS · MARS · GEIGER</span>
         </div>
         <div class="splash-body">
-          <h2>BR2049 · Radioactive Orange Dust</h2>
-          <p>Monochrome burnt-orange wasteland haze, billowing volumetric smoke, wire sparks &amp; proximity Geiger audio.</p>
-          <div class="splash-cta"><span>Enter Orange Dust</span><span>→</span></div>
+          <h2>Mars · Red Dust Storm</h2>
+          <p>Martian burnt-orange wasteland haze, billowing volumetric smoke, wire sparks, proximity Geiger &amp; Martian ambient score.</p>
+          <div class="splash-cta"><span>Enter Mars</span><span>→</span></div>
         </div>
       </button>
 
@@ -288,7 +289,7 @@
         </div>
         <div class="splash-body">
           <h2>Frozen Blizzard</h2>
-          <p>Sculpted snowdrifts, glowing skyline signs, hanging icicles, swirling snow &amp; eerie howling Arctic wind.</p>
+          <p>Sculpted 3D hanging icicles, heavy blowing snow, glowing industrial flares, eerie howling wind &amp; frozen ambient score.</p>
           <div class="splash-cta"><span>Enter Blizzard</span><span>→</span></div>
         </div>
       </button>
@@ -330,6 +331,7 @@
       <button id="bSplash" type="button" title="Choose environment">Environments</button>
       <button id="bFx" type="button" class="on" hidden title="Toggle live FX">FX: LIVE</button>
       <button id="bEnvFx" type="button" class="on-env" hidden title="Toggle environment hero FX">STORM: ON</button>
+      <button id="bMusic" type="button" class="on-music" hidden title="Toggle ambient Blade Runner music">MUSIC: ON</button>
       <button id="bAudio" type="button" class="on-audio" hidden title="Toggle 3D spatial soundscape">3D AUDIO: ON</button>
       <button id="bReset" type="button">Reset</button>
       <button id="bFull" type="button">Full</button>
@@ -341,8 +343,8 @@
     <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk">
       <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Dusk" /><span>Dusk</span>
     </button>
-    <button type="button" class="env-pill" data-mode="orange" title="BR2049 Radioactive Orange Dust">
-      <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Orange" /><span>Orange</span>
+    <button type="button" class="env-pill" data-mode="orange" title="Mars · Red Dust Storm">
+      <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Mars" /><span>Mars</span>
     </button>
     <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard">
       <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Blizzard" /><span>Blizzard</span>
@@ -376,13 +378,13 @@
     import * as THREE from "three";
     import { SplatMesh, SparkControls, SparkRenderer } from "@sparkjsdev/spark";
     import { createCyberDockFX } from "./fx-engine.js?v=6.0";
-    import { createSpatialAudio } from "./audio-engine.js?v=6.0";
-    import { createBlizzardFX } from "./fx-blizzard.js?v=6.2";
-    import { createBlizzardAudio } from "./audio-blizzard.js?v=8.0";
+    import { createSpatialAudio } from "./audio-engine.js?v=7.0";
+    import { createBlizzardFX } from "./fx-blizzard.js?v=7.0";
+    import { createBlizzardAudio } from "./audio-blizzard.js?v=9.0";
     import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
-    import { createBluehourAudio } from "./audio-bluehour.js?v=2.0";
+    import { createBluehourAudio } from "./audio-bluehour.js?v=2.2";
     import { createOrangeFX } from "./fx-orange.js?v=2.1";
-    import { createOrangeAudio } from "./audio-orange.js?v=1.0";
+    import { createOrangeAudio } from "./audio-orange.js?v=2.0";
 
     const $ = (id) => document.getElementById(id);
     const canvas = $("view");
@@ -477,10 +479,10 @@
     };
 
     const MODE_INFO = {
-      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk",    envBtn: null,     sub: "3DGS Walkable Environment · Volumetric Steam, Sparks & 3D Audio" },
-      orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange Dust",envBtn: null,     sub: "3DGS Walkable Environment · Industrial Smoke, Sparks & Geiger Audio" },
-      blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard",   envBtn: "ICE FX", sub: "3DGS Walkable Environment · Icicles, Snow & Eerie Howling Wind" },
-      rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",  sub: "3DGS Walkable Environment · Reflective Puddles, Lightning & Thunder" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk",    envBtn: null,     sub: "3DGS Walkable Environment · Volumetric Steam, Sparks & Blade Runner Score" },
+      orange:   { kind: "orange",   title: "Cyber-Dock · Mars Dust Storm",   envBtn: null,     sub: "3DGS Walkable Environment · Martian Dust, Smoke, Sparks & Geiger Audio" },
+      blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard",   envBtn: "ICE FX", sub: "3DGS Walkable Environment · 3D Icicles, Heavy Snow, Flares & Howling Wind" },
+      rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",  sub: "3DGS Walkable Environment · Reflective Puddles, Lightning & 3D Thunder" },
       day:      { kind: "day",      title: "Cyber-Dock · Daytime Industrial",envBtn: null,     sub: "3DGS Master (1 Concept Image · 16 hrs) · Volumetric Smoke & Sparks" },
     };
 
@@ -496,10 +498,11 @@
     // Keep Dusk Pass-2 flicker OFF and Orange Pass-2 shimmer OFF (razor-sharp native 3DGS + live 3D FX & audio!)
     let envFxOn = { rain: true, bluehour: false, orange: false, blizzard: true };
     let audioDesired = true;
+    let musicDesired = true;
     let entered = false;
     let loadToken = 0;
 
-    const bFx = $("bFx"), bEnvFx = $("bEnvFx"), bAudio = $("bAudio"), wTitle = $("wTitle");
+    const bFx = $("bFx"), bEnvFx = $("bEnvFx"), bMusic = $("bMusic"), bAudio = $("bAudio"), wTitle = $("wTitle");
     function getActiveKind() { return MODE_INFO[activeMode].kind; }
 
     function ensureFxAndAudio(kind) {
@@ -509,6 +512,7 @@
         if (kind === "bluehour") audioEngines[kind] = createBluehourAudio(fxConfig);
         if (kind === "orange")   audioEngines[kind] = createOrangeAudio(fxConfig);
         if (kind === "blizzard") audioEngines[kind] = createBlizzardAudio(fxConfig);
+        if (audioEngines[kind]?.setMusicEnabled) audioEngines[kind].setMusicEnabled(musicDesired);
       }
       if (!fxEngines[kind]) {
         const aud = audioEngines[kind];
@@ -586,6 +590,14 @@
       }
       bAudio.classList.toggle("on-audio", audioDesired);
       bAudio.textContent = audioDesired ? (activeMode === "orange" ? "GEIGER: ON" : "3D AUDIO: ON") : "3D AUDIO: OFF";
+      if (entered) {
+        bMusic.hidden = false;
+        const mOn = audioDesired && musicDesired;
+        bMusic.classList.toggle("on-music", mOn);
+        bMusic.textContent = mOn ? "MUSIC: ON" : "MUSIC: OFF";
+      } else {
+        bMusic.hidden = true;
+      }
       document.querySelectorAll(".env-pill").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.mode === activeMode);
       });
@@ -619,6 +631,17 @@
       syncUI();
     };
     bAudio.onclick = async () => { audioDesired = !audioDesired; await syncAudio(); };
+    bMusic.onclick = async () => {
+      musicDesired = !musicDesired;
+      if (musicDesired && !audioDesired) {
+        audioDesired = true;
+        await syncAudio();
+      }
+      for (const aud of Object.values(audioEngines)) {
+        if (aud?.setMusicEnabled) aud.setMusicEnabled(musicDesired);
+      }
+      syncUI();
+    };
 
     function clearMeshes() {
       for (const m of window.splatkit.meshes) {
@@ -794,7 +817,8 @@
       if (orLRes && orLRes.ok) lightsMap.orange   = (await orLRes.json()).lights || [];
       if (blLRes && blLRes.ok) lightsMap.blizzard = (await blLRes.json()).lights || [];
 
-      const qMode = (params.get("mode") || "").toLowerCase();
+      const rawMode = (params.get("mode") || "").toLowerCase();
+      const qMode = rawMode === "mars" ? "orange" : rawMode;
       if (qMode && MODE_INFO[qMode]) {
         await switchMode(qMode, { fromUserGesture: false, preserveView: false });
       } else if (!isMobile) {

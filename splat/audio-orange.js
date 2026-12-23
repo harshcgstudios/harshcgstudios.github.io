@@ -1,14 +1,14 @@
-// Procedural 3D Spatial BR2049 Radioactive Orange Dust Audio Engine v1.0 (pure Web Audio HRTF)
-// Arid desert dust wind + authentic procedural Geiger counter radiation clicks (intensifying near
-// hot vents & salvage!) + deep thermal furnace rumble + 3D pressurized steam vents + wire sparks.
+// Procedural 3D Spatial Mars Red Dust Storm Audio Engine v2.0 (pure Web Audio HRTF)
+// Arid Martian desert wind + proximity Geiger clicks + subtle Martian Phrygian desert sci-fi score.
 import * as THREE from "three";
+import { createAmbientScore } from "./ambient-music.js?v=1.0";
 
 export function createOrangeAudio(fxConfig) {
   const emitters = Array.isArray(fxConfig?.emitters) ? fxConfig.emitters : [];
   const steamList = emitters.filter((e) => e.kind === "steam" && (e.id.includes("hero") || (e.dist || 20) < 15));
 
   let ctx = null, masterGain = null, windGain = null, windBP = null, rumbleGain = null;
-  let steamNodes = [], noiseBuf = null, clickBuf = null, enabled = false;
+  let score = null, steamNodes = [], noiseBuf = null, clickBuf = null, enabled = false, musicEnabled = true;
   let geigerTimer = 0.15;
   const camPos = new THREE.Vector3(), camFwd = new THREE.Vector3(), camUp = new THREE.Vector3();
 
@@ -48,6 +48,10 @@ export function createOrangeAudio(fxConfig) {
     masterGain = ctx.createGain();
     masterGain.gain.value = 0.0;
     masterGain.connect(ctx.destination);
+
+    // Subtle Martian Phrygian desert sci-fi background score
+    score = createAmbientScore(ctx, masterGain, "orange");
+    score.setMusicEnabled(musicEnabled);
 
     // 1. Arid howling desert radiation dust wind
     const windSrc = ctx.createBufferSource(); windSrc.buffer = noiseBuf; windSrc.loop = true;
@@ -124,6 +128,7 @@ export function createOrangeAudio(fxConfig) {
       L.upZ.setTargetAtTime(camUp.z, ctx.currentTime, 0.03);
     }
 
+    if (score) score.update(dt, simTime);
     const gust = 0.65 + 0.35 * Math.sin(simTime * 0.44) + 0.18 * Math.sin(simTime * 1.17);
     windGain.gain.setTargetAtTime((0.12 + 0.22 * rad) * gust, ctx.currentTime, 0.12);
     windBP.frequency.setTargetAtTime(320 + 240 * gust, ctx.currentTime, 0.15);
@@ -148,12 +153,18 @@ export function createOrangeAudio(fxConfig) {
     for (const sn of steamNodes) sn.g.gain.setTargetAtTime(fxEnabled ? sn.base : 0.0, ctx.currentTime, 0.1);
   }
 
+  function setMusicEnabled(v) {
+    musicEnabled = Boolean(v);
+    if (score) score.setMusicEnabled(musicEnabled);
+  }
+
   async function setEnabled(v) {
     enabled = Boolean(v);
     if (enabled) {
       initGraph();
       if (ctx.state === "suspended") await ctx.resume();
       masterGain.gain.setTargetAtTime(0.86, ctx.currentTime, 0.15);
+      if (score) score.setMusicEnabled(musicEnabled);
     } else if (ctx && masterGain) {
       masterGain.gain.setTargetAtTime(0.0, ctx.currentTime, 0.12);
     }
@@ -161,6 +172,7 @@ export function createOrangeAudio(fxConfig) {
 
   return {
     get enabled() { return enabled; },
-    setEnabled, update, triggerSpark,
+    get musicEnabled() { return musicEnabled; },
+    setEnabled, setMusicEnabled, update, triggerSpark,
   };
 }

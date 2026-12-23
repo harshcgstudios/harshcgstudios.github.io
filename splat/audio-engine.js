@@ -8,6 +8,7 @@
 //  - 3D positional red neon transformer hum
 
 import * as THREE from "three";
+import { createAmbientScore } from "./ambient-music.js?v=1.0";
 
 function createNoiseBuffer(ctx, seconds = 3.0, color = "white") {
   const len = Math.floor(ctx.sampleRate * seconds);
@@ -72,6 +73,7 @@ export function createSpatialAudio(fxConfig) {
 
   let ctx = null;
   let masterGain = null;
+  let score = null;
   let whiteBuf = null;
   let pinkBuf = null;
   let brownBuf = null;
@@ -84,6 +86,7 @@ export function createSpatialAudio(fxConfig) {
   let steamGains = [];
 
   let active = false;
+  let musicEnabled = true;
   let thunderCooldown = 9.0;
 
   const camPos = new THREE.Vector3();
@@ -100,6 +103,10 @@ export function createSpatialAudio(fxConfig) {
     masterGain = ctx.createGain();
     masterGain.gain.value = 0.0001;
     masterGain.connect(ctx.destination);
+
+    // Subtle background music (auto-switches between melancholic Rain noir and calm Daytime horizon!)
+    score = createAmbientScore(ctx, masterGain, "day");
+    score.setMusicEnabled(musicEnabled);
 
     whiteBuf = createNoiseBuffer(ctx, 3.0, "white");
     pinkBuf  = createNoiseBuffer(ctx, 3.5, "pink");
@@ -233,6 +240,11 @@ export function createSpatialAudio(fxConfig) {
     };
   }
 
+  function setMusicEnabled(v) {
+    musicEnabled = Boolean(v);
+    if (score) score.setMusicEnabled(musicEnabled);
+  }
+
   async function setEnabled(on) {
     if (on) {
       init();
@@ -243,7 +255,8 @@ export function createSpatialAudio(fxConfig) {
       active = true;
       const now = ctx.currentTime;
       masterGain.gain.cancelScheduledValues(now);
-      masterGain.gain.setTargetAtTime(0.62, now, 0.22);
+      masterGain.gain.setTargetAtTime(0.68, now, 0.22);
+      if (score) score.setMusicEnabled(musicEnabled);
       return true;
     } else {
       active = false;
@@ -282,6 +295,11 @@ export function createSpatialAudio(fxConfig) {
       }
     }
 
+    if (score) {
+      score.setTheme(rain > 0.3 ? "rain" : "day");
+      score.update(dt, t);
+    }
+
     const fxMul = fxEnabled ? 1.0 : 0.0;
     const gust = 0.72 + 0.28 * Math.sin(t * 0.34) + 0.15 * Math.cos(t * 0.77);
     windFilter.frequency.setTargetAtTime(175 + 95 * rain + 60 * gust, now, 0.15);
@@ -300,7 +318,9 @@ export function createSpatialAudio(fxConfig) {
 
   return {
     get enabled() { return active; },
+    get musicEnabled() { return musicEnabled; },
     setEnabled,
+    setMusicEnabled,
     update,
     triggerSpark,
     triggerThunder,

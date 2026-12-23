@@ -5,7 +5,7 @@
       "id": "cyber_dock_360",
       "title": "Cyber-Dock 360°",
       "badge": "360° · 5X",
-      "meta": "1 Concept Image → 5 Walkable 3DGS Worlds · Built in 1 Day (16h ML Splat Training + 2–3h Lookdev) · Volumetric FX & 3D Audio",
+      "meta": "1 Concept Image → 5 Walkable 3DGS Worlds · Built in 1 Day (16h ML Splat Training + 2–3h Lookdev) · Dusk · Mars · Blizzard · Rain · Day",
       "thumb": "thumbs/cyber_dock_v2_360.webp",
       "content": "../models/v2/day_v2.world.json?v=2",
       "worldMeta": "../models/v2/day_v2.world.json?v=2",

@@ -301,6 +301,173 @@ const SPARK_FRAG = /* glsl */ `
 `;
 
 // ============================================================================
+// PASS 1D: SCULPTED 3D CRYSTAL HANGING ICICLE CURTAINS (Instanced Multi-Ring Ice)
+// ============================================================================
+const ICICLE_VERT = /* glsl */ `
+  attribute vec3 aAnchorPos;
+  attribute vec3 aDim; // x=radius, y=length, z=seed
+  uniform float uBlizzard;
+  varying vec3 vNormalW;
+  varying vec3 vWorldPos;
+  varying float vT; // 0 = frozen snowcap root at pipe, 1 = sharp crystal tip
+  varying float vSeed;
+
+  void main() {
+    float t = clamp(-position.y, 0.0, 1.0);
+    vT = t;
+    vSeed = aDim.z;
+    float ang = aDim.z * 6.283185;
+    float ca = cos(ang), sa = sin(ang);
+    vec2 rxz = vec2(position.x * ca - position.z * sa, position.x * sa + position.z * ca) * aDim.x;
+    float lenScale = aDim.y * (0.25 + 0.75 * uBlizzard);
+    vec3 localP = vec3(rxz.x, position.y * lenScale, rxz.y);
+    vec3 wPos = aAnchorPos + localP;
+    vWorldPos = wPos;
+
+    vec2 nxz = vec2(normal.x * ca - normal.z * sa, normal.x * sa + normal.z * ca);
+    vNormalW = normalize(vec3(nxz.x / max(aDim.x, 0.005), normal.y / max(lenScale, 0.05), nxz.y / max(aDim.x, 0.005)));
+    gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
+  }
+`;
+
+const ICICLE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform float uLinearOut;
+  uniform float uBlizzard;
+  uniform float uRedFlicker;
+  uniform vec3 uRedNeonPos;
+  uniform vec3 uFlarePos0;
+  uniform vec3 uFlarePos1;
+
+  varying vec3 vNormalW;
+  varying vec3 vWorldPos;
+  varying float vT;
+  varying float vSeed;
+
+  void main() {
+    if (uBlizzard < 0.02) discard;
+    vec3 N = normalize(vNormalW);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    float ndv = abs(dot(N, V));
+    float fresnel = pow(1.0 - ndv, 2.2);
+
+    // Subtle organic frozen drip rings + pipe-underside ambient occlusion shadow!
+    float ridge = 0.5 + 0.5 * sin(vT * 28.0 + vSeed * 19.0);
+    float pipeAO = smoothstep(0.0, 0.22, vT) * 0.30 + 0.70;
+    // Moody cold Arctic blizzard lighting (matches splat twilight exposure — never glowing pure white!)
+    vec3 rootSnow = vec3(0.58, 0.67, 0.77);
+    vec3 coreIce  = vec3(0.30, 0.42, 0.56);
+    vec3 rimSpark = vec3(0.72, 0.82, 0.92);
+    vec3 col = mix(rootSnow, coreIce, smoothstep(0.06, 0.50, vT)) * pipeAO;
+    col = mix(col, rimSpark, fresnel * 0.62 + ridge * 0.08 + smoothstep(0.78, 1.0, vT) * 0.16);
+
+    // Subtle real pink-magenta neon reflection on icicle facets near viaduct signs
+    float dPink1 = length(vWorldPos - uRedNeonPos);
+    float pinkHit = smoothstep(12.5, 2.2, dPink1) * uRedFlicker;
+    float dPink2 = length(vWorldPos - vec3(20.03, 3.41, -13.72));
+    pinkHit += smoothstep(14.0, 2.8, dPink2) * uRedFlicker * 0.75;
+    col += vec3(0.95, 0.26, 0.48) * pinkHit * (0.14 + 0.34 * fresnel);
+
+    // Warm orange-red bounce from industrial exhaust flares onto nearby ice curtains
+    float dF0 = length(vWorldPos - uFlarePos0);
+    float dF1 = length(vWorldPos - uFlarePos1);
+    float flareHit = smoothstep(15.0, 3.0, dF0) * 0.45 + smoothstep(14.0, 3.0, dF1) * 0.40;
+    col += vec3(1.0, 0.40, 0.16) * flareHit * (0.15 + 0.32 * fresnel);
+
+    // Soft Arctic blizzard atmospheric depth fade
+    float dCam = length(cameraPosition - vWorldPos);
+    float fog = smoothstep(11.0, 38.0, dCam) * 0.52;
+    col = mix(col, vec3(0.38, 0.49, 0.62), fog);
+
+    // Translucent crystal ice alpha (blends naturally into dark pipe & misty sky!)
+    float alpha = mix(0.86, 0.54, smoothstep(0.12, 0.68, vT));
+    alpha = clamp(alpha + fresnel * 0.24, 0.0, 0.90) * uBlizzard;
+
+    if (uLinearOut > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+// ============================================================================
+// PASS 1E: VOLUMETRIC ORANGE-RED INDUSTRIAL EXHAUST FLARE JETS (Flash Fire Plumes)
+// ============================================================================
+const FLARE_VERT = /* glsl */ `
+  attribute vec3 aOrigin;
+  attribute vec3 aAxisX;
+  attribute vec3 aAxisY;
+  attribute vec2 aSeed; // x=seed, y=intensity
+  varying vec2 vUv;
+  varying vec2 vSeed;
+  void main() {
+    vUv = uv;
+    vSeed = aSeed;
+    // Anchor cleanly at nozzle base (uv.y = 0) and shoot outward along aAxisY!
+    vec3 wPos = aOrigin + aAxisX * (uv.x - 0.5) + aAxisY * uv.y;
+    gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
+  }
+`;
+
+const FLARE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform float uTime;
+  uniform float uLinearOut;
+  uniform float uBlizzard;
+  varying vec2 vUv;
+  varying vec2 vSeed;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float fbm(vec2 p) {
+    float s = 0.0, a = 0.55;
+    for (int i = 0; i < 4; i++) {
+      s += a * vnoise(p);
+      p = p * 2.05 + vec2(1.7, 3.1);
+      a *= 0.5;
+    }
+    return s;
+  }
+
+  void main() {
+    float y = vUv.y;
+    float x = (vUv.x - 0.5) * 2.0;
+    float sd = vSeed.x;
+    float t = uTime * (2.6 + fract(sd * 3.7) * 1.1);
+
+    // Expanding turbulent exhaust jet cone (tight nozzle at y=0, widening mist plume toward y=1)
+    float width = mix(0.18, 0.92, pow(y, 0.72));
+    float sway = (fbm(vec2(y * 3.2 - t * 0.95, sd * 11.0)) - 0.5) * 0.42 * y;
+    float dx = abs(x - sway) / max(width, 0.08);
+    float n = fbm(vec2(x * 2.8 + sd * 7.0, y * 4.2 - t * 1.45));
+
+    float plume = exp(-dx * dx * 2.8) * smoothstep(0.0, 0.08, y) * smoothstep(1.0, 0.16, y);
+    float body = clamp(plume * (0.58 + 0.75 * n), 0.0, 1.0);
+    if (body < 0.015) discard;
+
+    // Hot white-gold nozzle core -> vivid fiery orange -> glowing crimson-red blizzard mist scatter!
+    float core = exp(-dx * dx * 8.5) * smoothstep(0.45, 0.02, y);
+    float flicker = 0.82 + 0.18 * sin(uTime * 11.0 + sd * 23.0) * sin(uTime * 5.3 + sd * 7.0);
+    vec3 col = mix(vec3(0.92, 0.18, 0.10), vec3(1.0, 0.48, 0.14), smoothstep(0.15, 0.65, body + core * 0.5));
+    col = mix(col, vec3(1.0, 0.92, 0.72), clamp(core * 1.25, 0.0, 1.0));
+
+    float alpha = body * flicker * vSeed.y * (0.55 + 0.45 * uBlizzard);
+    if (uLinearOut > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
+    gl_FragColor = vec4(col * alpha, alpha);
+  }
+`;
+
+// ============================================================================
 // PASS 2A: CLEAN FULLSCREEN BLIT (exact linToSrgb)
 // ============================================================================
 const BLIT_VERT = /* glsl */ `
@@ -454,15 +621,21 @@ const SNOW_FLOOR_FRAG = /* glsl */ `
       }
     }
 
-    // 2. Smooth dynamic colored light pools & soft sliding specular sheen from real crackling scene signs & strobes!
-    float pinkDelta = max(0.0, uRedFlicker - 0.55);
+    // 2. Smooth dynamic colored light pools & soft sliding specular sheen from real crackling signs, flares & strobes!
+    float pinkDelta = max(0.0, uRedFlicker - 0.50);
+    float fireFlick = 0.78 + 0.22 * sin(uTime * 7.4) * cos(uTime * 3.1);
     vec3 dynLight =
-      smoothLightPool(vWorldPos, vec3(12.04, 2.51, 3.82),   vec3(1.0, 0.18, 0.48), 16.0, 0.18 * pinkDelta) +
-      smoothLightPool(vWorldPos, vec3(20.03, 3.41, -13.72), vec3(1.0, 0.22, 0.52), 18.0, 0.16 * pinkDelta) +
-      smoothLightPool(vWorldPos, vec3(0.15, -1.15, -6.25),  vec3(0.12, 0.90, 1.0),  7.5, 0.14 * uCyanPulse) +
-      smoothLightPool(vWorldPos, vec3(-7.2, 2.6, 4.5),      vec3(1.0, 0.26, 0.14), 12.0, 0.18 * uStrobeBlink) +
-      softGlazeSpec(vWorldPos, V, vec3(12.04, 2.51, 3.82),  vec3(1.0, 0.22, 0.48), 42.0 * uRedFlicker) * 0.22 +
-      softGlazeSpec(vWorldPos, V, vec3(20.03, 3.41, -13.72),vec3(1.0, 0.24, 0.52), 36.0 * uRedFlicker) * 0.20 +
+      smoothLightPool(vWorldPos, vec3(12.04, 2.51, 3.82),   vec3(1.0, 0.18, 0.48), 18.0, 0.26 * pinkDelta) +
+      smoothLightPool(vWorldPos, vec3(20.03, 3.41, -13.72), vec3(1.0, 0.22, 0.52), 20.0, 0.22 * pinkDelta) +
+      smoothLightPool(vWorldPos, vec3(11.03, -0.22, -10.68),vec3(1.0, 0.34, 0.12), 16.0, 0.30 * fireFlick) +
+      smoothLightPool(vWorldPos, vec3(18.93, -0.65, -0.96), vec3(1.0, 0.36, 0.10), 17.0, 0.32 * fireFlick) +
+      smoothLightPool(vWorldPos, vec3(-7.29, -0.20, -3.05), vec3(1.0, 0.30, 0.12), 14.0, 0.28 * fireFlick) +
+      smoothLightPool(vWorldPos, vec3(0.15, -1.15, -6.25),  vec3(0.12, 0.90, 1.0),  8.5, 0.16 * uCyanPulse) +
+      smoothLightPool(vWorldPos, vec3(-7.2, 2.6, 4.5),      vec3(1.0, 0.26, 0.14), 13.0, 0.20 * uStrobeBlink) +
+      softGlazeSpec(vWorldPos, V, vec3(12.04, 2.51, 3.82),  vec3(1.0, 0.22, 0.48), 46.0 * uRedFlicker) * 0.25 +
+      softGlazeSpec(vWorldPos, V, vec3(20.03, 3.41, -13.72),vec3(1.0, 0.24, 0.52), 40.0 * uRedFlicker) * 0.22 +
+      softGlazeSpec(vWorldPos, V, vec3(11.03, -0.22, -10.68),vec3(1.0, 0.38, 0.14), 34.0 * fireFlick) * 0.24 +
+      softGlazeSpec(vWorldPos, V, vec3(18.93, -0.65, -0.96), vec3(1.0, 0.40, 0.12), 38.0 * fireFlick) * 0.24 +
       softGlazeSpec(vWorldPos, V, vec3(0.15, -1.15, -6.25), vec3(0.16, 0.94, 1.0), 18.0 * uCyanPulse) * 0.18;
 
     float snowCatch = clamp(dot(baseCol, vec3(0.33, 0.38, 0.42)), 0.15, 1.0);
@@ -504,20 +677,24 @@ const SNOW_VERT = /* glsl */ `
     float dCam = length(rel);
     float fade = smoothstep(0.45, 1.6, dCam) * smoothstep(uBoxSize.x * 0.49, uBoxSize.x * 0.22, dCam);
 
-    vec3 tint = vec3(0.78, 0.86, 0.96);
+    vec3 tint = vec3(0.88, 0.93, 1.0);
     float dPink1 = length(worldPos - vec3(12.04, 2.51, 3.82));
-    tint += vec3(1.0, 0.20, 0.48) * smoothstep(11.5, 1.8, dPink1) * 0.90 * uRedFlicker;
+    tint += vec3(1.0, 0.20, 0.48) * smoothstep(13.0, 1.8, dPink1) * 0.92 * uRedFlicker;
     float dPink2 = length(worldPos - vec3(20.03, 3.41, -13.72));
-    tint += vec3(1.0, 0.22, 0.52) * smoothstep(13.0, 2.5, dPink2) * 0.75 * uRedFlicker;
+    tint += vec3(1.0, 0.22, 0.52) * smoothstep(14.5, 2.5, dPink2) * 0.78 * uRedFlicker;
+    float dFire1 = length(worldPos - vec3(11.03, -0.22, -10.68));
+    tint += vec3(1.0, 0.36, 0.14) * smoothstep(12.0, 2.0, dFire1) * 0.85;
+    float dFire2 = length(worldPos - vec3(-7.29, -0.20, -3.05));
+    tint += vec3(1.0, 0.34, 0.14) * smoothstep(11.0, 2.0, dFire2) * 0.80;
     float dCyan = length(worldPos - vec3(0.15, -1.15, -6.25));
-    tint += vec3(0.16, 0.90, 1.0) * smoothstep(6.0, 1.2, dCyan) * 0.62;
-    vTint = min(tint, vec3(1.22));
+    tint += vec3(0.16, 0.90, 1.0) * smoothstep(6.5, 1.2, dCyan) * 0.65;
+    vTint = min(tint, vec3(1.26));
     vAlpha = aMeta.w * fade;
 
     vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-    float sz = aMeta.x * (0.85 + 0.32 * smoothstep(5.0, 1.2, dCam));
-    vec3 p = worldPos + camRight * (position.x * sz * 1.18) + camUp * (position.y * sz * 0.92);
+    float sz = aMeta.x * (0.92 + 0.38 * smoothstep(5.5, 1.1, dCam));
+    vec3 p = worldPos + camRight * (position.x * sz * 1.16) + camUp * (position.y * sz * 0.96);
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }
 `;
@@ -672,6 +849,120 @@ export function createBlizzardFX(fxConfig, {
   const basePlane = new THREE.PlaneGeometry(1, 1);
   const sparkPlane = new THREE.PlaneGeometry(2, 2);
   const heroNeonPosVec = new THREE.Vector3(...(heroRedNeon ? heroRedNeon.pos : [12.04, 2.51, 3.82]));
+
+  // --- PASS 1D: Sculpted 3D Crystal Hanging Icicle Curtains along Viaduct Pipes (renderOrder 5) ---
+  const icicleSpans = Array.isArray(fxConfig?.icicle_spans) ? fxConfig.icicle_spans : [];
+  const flaresCfg   = Array.isArray(fxConfig?.flares) ? fxConfig.flares : [];
+  const flarePos0 = new THREE.Vector3(...(flaresCfg[0]?.pos || [9.6, 1.8, -13.6]));
+  const flarePos1 = new THREE.Vector3(...(flaresCfg[1]?.pos || [11.0, -0.2, -10.7]));
+
+  const icicleUniforms = {
+    uLinearOut: { value: 1.0 }, uBlizzard: { value: 1.0 }, uRedFlicker: { value: 1.0 },
+    uRedNeonPos: { value: heroNeonPosVec }, uFlarePos0: { value: flarePos0 }, uFlarePos1: { value: flarePos1 },
+  };
+  if (icicleSpans.length > 0) {
+    // Build organic fluted/ribbed multi-ring 3D icicle template (y=0 frozen collar -> y=-1 crystal needle tip)
+    const segsR = 7, rings = 8;
+    const iPos = [], iNorm = [], iIdx = [];
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings;
+      const y = -t;
+      // Flared snow collar at root + organic drip ribs + sharp tapering crystal spear tip
+      const baseRad = Math.pow(1.0 - t, 1.28) * (1.0 + 0.28 * Math.exp(-t * 14.0)) * (1.0 + 0.09 * Math.sin(t * 24.0));
+      for (let s = 0; s <= segsR; s++) {
+        const ang = (s / segsR) * Math.PI * 2.0;
+        const flute = 1.0 + 0.08 * Math.sin(ang * 3.0 + t * 5.0);
+        const rad = Math.max(0.002, baseRad * flute);
+        const cx = Math.cos(ang), cz = Math.sin(ang);
+        iPos.push(cx * rad, y, cz * rad);
+        iNorm.push(cx, -0.22, cz);
+      }
+    }
+    const strideR = segsR + 1;
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < segsR; s++) {
+        const a = r * strideR + s, b = a + 1, c = a + strideR, d = c + 1;
+        iIdx.push(a, c, b, b, c, d);
+      }
+    }
+    const anchorList = [], dimList = [];
+    const spacing = isMobile ? 0.22 : 0.14;
+    let icSeed = 1;
+    for (const sp of icicleSpans) {
+      const [ax, ay, az] = sp.a, [bx, by, bz] = sp.b;
+      const lenSpan = Math.hypot(bx - ax, by - ay, bz - az);
+      const sc = sp.scale || 1.0;
+      const count = Math.max(4, Math.min(55, Math.floor(lenSpan / spacing)));
+      for (let k = 0; k < count; k++) {
+        const u = (k + 0.2 + 0.6 * hash1(icSeed * 13.7)) / count;
+        const px = ax + (bx - ax) * u + (hash1(icSeed * 29.3) - 0.5) * 0.07;
+        const py = ay + (by - ay) * u + 0.14; // tuck frozen collar cleanly into pipe underside!
+        const pz = az + (bz - az) * u + (hash1(icSeed * 41.1) - 0.5) * 0.07;
+        // Authentic dense curtain cadence: dramatic long hanging spears mixed with packed frost teeth!
+        const cluster = 0.50 + 0.50 * Math.sin(u * Math.PI * (2.5 + 3.0 * hash1(icSeed * 3.1)) + sp.a[0]);
+        const rPick = hash1(icSeed * 53.9);
+        const icLen = (rPick > 0.74 ? (0.72 + 0.72 * hash1(icSeed * 71.3)) : (0.16 + 0.38 * hash1(icSeed * 83.7))) * sc * (0.65 + 0.50 * cluster);
+        const icRad = Math.max(0.015, Math.min(0.072, icLen * (0.044 + 0.020 * hash1(icSeed * 97.1))));
+        anchorList.push(px, py, pz);
+        dimList.push(icRad, icLen, hash1(icSeed * 19.9));
+        icSeed++;
+      }
+    }
+    const icGeo = new THREE.InstancedBufferGeometry();
+    icGeo.setAttribute("position", new THREE.Float32BufferAttribute(iPos, 3));
+    icGeo.setAttribute("normal", new THREE.Float32BufferAttribute(iNorm, 3));
+    icGeo.setIndex(iIdx);
+    icGeo.setAttribute("aAnchorPos", new THREE.InstancedBufferAttribute(new Float32Array(anchorList), 3));
+    icGeo.setAttribute("aDim", new THREE.InstancedBufferAttribute(new Float32Array(dimList), 3));
+    icGeo.instanceCount = anchorList.length / 3;
+    const icMesh = new THREE.Mesh(
+      icGeo,
+      new THREE.ShaderMaterial({
+        vertexShader: ICICLE_VERT, fragmentShader: ICICLE_FRAG, uniforms: icicleUniforms,
+        transparent: true, depthTest: true, depthWrite: true, side: THREE.DoubleSide,
+      })
+    );
+    icMesh.renderOrder = 5;
+    icMesh.frustumCulled = false;
+    root.add(icMesh);
+  }
+
+  // --- PASS 1E: Animated Orange-Red Industrial Exhaust Flare Jets (renderOrder 11) ---
+  const flareUniforms = { uTime: { value: 0 }, uLinearOut: { value: 1.0 }, uBlizzard: { value: 1.0 } };
+  let flareMesh = null, flareOrigArr = null, flareAxXArr = null, flareAxYArr = null, flareOrigAttr = null, flareAxXAttr = null, flareAxYAttr = null;
+  if (flaresCfg.length > 0) {
+    const fCount = flaresCfg.length * 2;
+    const fGeo = new THREE.InstancedBufferGeometry();
+    fGeo.index = basePlane.index;
+    fGeo.attributes.position = basePlane.attributes.position;
+    fGeo.attributes.uv = basePlane.attributes.uv;
+    flareOrigArr = new Float32Array(fCount * 3);
+    flareAxXArr  = new Float32Array(fCount * 3);
+    flareAxYArr  = new Float32Array(fCount * 3);
+    const fSeedArr = new Float32Array(fCount * 2);
+    for (let i = 0; i < flaresCfg.length; i++) {
+      fSeedArr[(i * 2) * 2] = i * 3.17 + 1.1;     fSeedArr[(i * 2) * 2 + 1] = 0.92;
+      fSeedArr[(i * 2 + 1) * 2] = i * 5.41 + 4.3; fSeedArr[(i * 2 + 1) * 2 + 1] = 0.56;
+    }
+    flareOrigAttr = new THREE.InstancedBufferAttribute(flareOrigArr, 3).setUsage(THREE.DynamicDrawUsage);
+    flareAxXAttr  = new THREE.InstancedBufferAttribute(flareAxXArr, 3).setUsage(THREE.DynamicDrawUsage);
+    flareAxYAttr  = new THREE.InstancedBufferAttribute(flareAxYArr, 3).setUsage(THREE.DynamicDrawUsage);
+    fGeo.setAttribute("aOrigin", flareOrigAttr);
+    fGeo.setAttribute("aAxisX", flareAxXAttr);
+    fGeo.setAttribute("aAxisY", flareAxYAttr);
+    fGeo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(fSeedArr, 2));
+    fGeo.instanceCount = fCount;
+    flareMesh = new THREE.Mesh(
+      fGeo,
+      new THREE.ShaderMaterial({
+        vertexShader: FLARE_VERT, fragmentShader: FLARE_FRAG, uniforms: flareUniforms,
+        transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      })
+    );
+    flareMesh.renderOrder = 11;
+    flareMesh.frustumCulled = false;
+    root.add(flareMesh);
+  }
 
   // --- PASS 1A: 3D Volumetric Winter Steam Vents (renderOrder 8) ---
   const steamInstances = [];
@@ -972,20 +1263,20 @@ export function createBlizzardFX(fxConfig, {
   driftMesh.frustumCulled = false;
   postScene.add(driftMesh);
 
-  // 4,200 Swirling 3D Blizzard Snowflakes (renderOrder 8)
-  const snowCount = isMobile ? 1800 : 4200;
+  // 11,500 Dense Multi-Layer Swirling 3D Blizzard Snowflakes (matching heavy Arctic snowfall!) (renderOrder 8)
+  const snowCount = isMobile ? 4800 : 11500;
   const snOffArr = new Float32Array(snowCount * 3);
   const snMetaArr = new Float32Array(snowCount * 4);
-  const boxW = 30.0, boxH = 18.0;
+  const boxW = 28.0, boxH = 18.0;
   for (let i = 0; i < snowCount; i++) {
     snOffArr[i * 3]     = hash1(i * 17.3 + 1.1) * boxW;
     snOffArr[i * 3 + 1] = hash1(i * 31.7 + 2.3) * boxH;
     snOffArr[i * 3 + 2] = hash1(i * 47.9 + 3.7) * boxW;
-    const isNearFlake = hash1(i * 71.1) > 0.78;
-    snMetaArr[i * 4]     = isNearFlake ? (0.040 + hash1(i * 59.3) * 0.040) : (0.016 + hash1(i * 59.3) * 0.022);
-    snMetaArr[i * 4 + 1] = 1.5 + hash1(i * 67.1) * 2.1;
+    const isNearFlake = hash1(i * 71.1) > 0.72;
+    snMetaArr[i * 4]     = isNearFlake ? (0.044 + hash1(i * 59.3) * 0.048) : (0.022 + hash1(i * 59.3) * 0.028);
+    snMetaArr[i * 4 + 1] = 1.65 + hash1(i * 67.1) * 2.3;
     snMetaArr[i * 4 + 2] = hash1(i * 83.3) * 6.283;
-    snMetaArr[i * 4 + 3] = isNearFlake ? (0.44 + hash1(i * 97.7) * 0.34) : (0.34 + hash1(i * 97.7) * 0.40);
+    snMetaArr[i * 4 + 3] = isNearFlake ? (0.58 + hash1(i * 97.7) * 0.34) : (0.48 + hash1(i * 97.7) * 0.40);
   }
   const snowGeo = new THREE.InstancedBufferGeometry();
   snowGeo.index = basePlane.index;
@@ -1070,6 +1361,11 @@ export function createBlizzardFX(fxConfig, {
     chimneyUniforms.uLinearOut.value = linFlag;
     sparkUniforms.uLinearOut.value = linFlag;
     cableUniforms.uLinearOut.value = linFlag;
+    icicleUniforms.uLinearOut.value = linFlag;
+    icicleUniforms.uBlizzard.value = blizzardFactor;
+    flareUniforms.uLinearOut.value = linFlag;
+    flareUniforms.uBlizzard.value = blizzardFactor;
+    flareUniforms.uTime.value = simTime;
     cableUniforms.uTime.value = simTime;
 
     lastRedFlicker = neonCrackle(simTime, 1.37);
@@ -1078,6 +1374,7 @@ export function createBlizzardFX(fxConfig, {
 
     steamUniforms.uRedFlicker.value = lastRedFlicker;
     chimneyUniforms.uRedFlicker.value = lastRedFlicker;
+    icicleUniforms.uRedFlicker.value = lastRedFlicker;
     floorUniforms.uRedFlicker.value = lastRedFlicker;
     floorUniforms.uCyanPulse.value = cyanPulse;
     floorUniforms.uStrobeBlink.value = strobeBlink;
@@ -1093,6 +1390,32 @@ export function createBlizzardFX(fxConfig, {
     if (enabled) {
       updatePlumes(steamInstances, steamLayer, false);
       updatePlumes(chimneyInstances, chimneyLayer, true);
+      if (flareMesh && flaresCfg.length > 0) {
+        const cx = camWorldPos.x, cy = camWorldPos.y, cz = camWorldPos.z;
+        for (let i = 0; i < flaresCfg.length; i++) {
+          const fl = flaresCfg[i];
+          const [ox, oy, oz] = fl.pos;
+          const [dx, dy, dz] = fl.dir || [0, 1, 0];
+          const dl = Math.hypot(dx, dy, dz) || 1.0;
+          const ux = dx / dl, uy = dy / dl, uz = dz / dl;
+          // Camera-aligned billboard axis perpendicular to flare jet direction!
+          const vx = cx - ox, vy = cy - oy, vz = cz - oz;
+          let sx = uy * vz - uz * vy, sy = uz * vx - ux * vz, sz = ux * vy - uy * vx;
+          const sl = Math.hypot(sx, sy, sz) || 1.0;
+          sx /= sl; sy /= sl; sz /= sl;
+          const sc = fl.scale || 1.0;
+          const len = 3.4 * sc, wid = 1.55 * sc;
+          for (let sub = 0; sub < 2; sub++) {
+            const idx = i * 2 + sub;
+            const mulL = sub === 0 ? len : len * 1.32;
+            const mulW = sub === 0 ? wid : wid * 1.45;
+            flareOrigArr[idx * 3] = ox; flareOrigArr[idx * 3 + 1] = oy; flareOrigArr[idx * 3 + 2] = oz;
+            flareAxXArr[idx * 3] = sx * mulW; flareAxXArr[idx * 3 + 1] = sy * mulW; flareAxXArr[idx * 3 + 2] = sz * mulW;
+            flareAxYArr[idx * 3] = ux * mulL; flareAxYArr[idx * 3 + 1] = uy * mulL; flareAxYArr[idx * 3 + 2] = uz * mulL;
+          }
+        }
+        flareOrigAttr.needsUpdate = true; flareAxXAttr.needsUpdate = true; flareAxYAttr.needsUpdate = true;
+      }
     }
 
     let wi = 0;

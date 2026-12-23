@@ -1,14 +1,15 @@
-// Pure Eerie Howling Arctic Blizzard Audio Engine v6.0 (Web Audio API)
-// Strictly desolate, haunting howling snow-wind ONLY — zero rain/sleet hiss, zero steam hiss, zero crackles.
+// Pure Eerie Howling Arctic Blizzard Audio Engine v6.1 (Web Audio API)
+// Desolate, haunting howling snow-wind (zero rain/sleet/steam hiss) + subtle mysterious icy ambient score.
 import * as THREE from "three";
+import { createAmbientScore } from "./ambient-music.js?v=1.0";
 
 export function createBlizzardAudio(_fxConfig) {
-  let ctx = null, masterGain = null;
+  let ctx = null, masterGain = null, score = null;
   let subGain = null, subLP = null;
   let howl1A = null, howl1B = null, howl1LP = null, howl1Gain = null, howl1Pan = null;
   let howl2A = null, howl2B = null, howl2LP = null, howl2Gain = null, howl2Pan = null;
   let hollowFilt = null, hollowGain = null, hollowPan = null;
-  let noiseBuf = null, enabled = false;
+  let noiseBuf = null, enabled = false, musicEnabled = true;
 
   function buildSmoothBrownBuffer(audioCtx) {
     // 10-second ultra-smooth stereo brown noise (zero bright high-frequency hiss!)
@@ -41,6 +42,10 @@ export function createBlizzardAudio(_fxConfig) {
     masterGain = ctx.createGain();
     masterGain.gain.value = 0.0;
     masterGain.connect(ctx.destination);
+
+    // Subtle mysterious frozen Arctic crystalline background music
+    score = createAmbientScore(ctx, masterGain, "blizzard");
+    score.setMusicEnabled(musicEnabled);
 
     // Master warmth lowpass: guarantees ZERO rain-like high-frequency hiss ever reaches the speakers
     const masterWarmLP = ctx.createBiquadFilter();
@@ -106,8 +111,9 @@ export function createBlizzardAudio(_fxConfig) {
   // Intentionally silent in Blizzard so nothing breaks the pure eerie howling atmosphere
   function triggerSpark() {}
 
-  function update(_dt, simTime, _camera, { blizzard = 1.0 } = {}) {
+  function update(dt, simTime, _camera, { blizzard = 1.0 } = {}) {
     if (!ctx || !enabled) return;
+    if (score) score.update(dt, simTime);
     const now = ctx.currentTime;
     const windAmt = 0.45 + 0.55 * Math.max(0, blizzard);
 
@@ -143,12 +149,18 @@ export function createBlizzardAudio(_fxConfig) {
     if (hollowPan) hollowPan.pan.setTargetAtTime(0.45 * Math.cos(simTime * 0.13), now, 0.3);
   }
 
+  function setMusicEnabled(v) {
+    musicEnabled = Boolean(v);
+    if (score) score.setMusicEnabled(musicEnabled);
+  }
+
   async function setEnabled(v) {
     enabled = Boolean(v);
     if (enabled) {
       initGraph();
       if (ctx.state === "suspended") await ctx.resume();
       masterGain.gain.setTargetAtTime(0.95, ctx.currentTime, 0.25);
+      if (score) score.setMusicEnabled(musicEnabled);
     } else if (ctx && masterGain) {
       masterGain.gain.setTargetAtTime(0.0, ctx.currentTime, 0.18);
     }
@@ -156,6 +168,7 @@ export function createBlizzardAudio(_fxConfig) {
 
   return {
     get enabled() { return enabled; },
-    setEnabled, update, triggerSpark,
+    get musicEnabled() { return musicEnabled; },
+    setEnabled, setMusicEnabled, update, triggerSpark,
   };
 }
