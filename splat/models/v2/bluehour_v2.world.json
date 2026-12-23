@@ -27,30 +27,29 @@
   ],
   "move_scale": 10.50438160867499,
   "num_cameras": 7098,
-  "title": "Cyber-Dock 360° V2.5 · Blue-Hour Dusk Blade Runner Hyper-Detail",
+  "title": "Cyber-Dock 360° V2.6 · Blade Runner Dusk + VTOL Ship",
   "cameras": 38,
-  "splats_total": 5200000,
+  "splats_total": 5400000,
   "sh_degree": 1,
   "fx": "cyber_dock_v2.fx.json",
   "depth": "cyber_dock_v2.depth_hi.bin",
   "rain_mask": "cyber_dock_v2_rain_mask.webp",
   "env_map": "v2_bluehour_env.webp",
   "chunks": [
-    "bluehour_v2/part0.spz?v=v23xt4",
-    "bluehour_v2/part1.spz?v=v23xt4",
-    "bluehour_v2/part2.spz?v=v23xt4",
-    "bluehour_v2/part3.spz?v=v23xt4",
-    "bluehour_v2/part4.spz?v=v23xt4",
-    "bluehour_v2/part5.spz?v=v23xt4"
+    "bluehour_v2/part0.spz?v=v2m0f8",
+    "bluehour_v2/part1.spz?v=v2m0f8",
+    "bluehour_v2/part2.spz?v=v2m0f8",
+    "bluehour_v2/part3.spz?v=v2m0f8",
+    "bluehour_v2/part4.spz?v=v2m0f8",
+    "bluehour_v2/part5.spz?v=v2m0f8"
   ],
   "chunk_mib": [
-    16.55,
-    16.55,
-    16.55,
-    16.55,
-    16.55,
-    16.55
+    17.16,
+    17.16,
+    17.16,
+    17.16,
+    17.15,
+    17.15
   ],
-  "lights": "v2_bluehour_lights.json",
-  "ice_mask": "v2_blizzard_ice_mask.webp"
+  "lights": "v2_bluehour_lights.json"
 }

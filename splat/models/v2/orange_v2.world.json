@@ -27,29 +27,29 @@
   ],
   "move_scale": 10.50438160867499,
   "num_cameras": 7098,
-  "title": "Cyber-Dock 360° V2 · BR2049 Orange Dust Hyper-Detail",
+  "title": "Cyber-Dock 360° V2.6 · Mars Dust Storm + VTOL Ship",
   "cameras": 38,
-  "splats_total": 5000000,
+  "splats_total": 5400000,
   "sh_degree": 1,
   "fx": "cyber_dock_v2.fx.json",
   "depth": "cyber_dock_v2.depth_hi.bin",
   "rain_mask": "cyber_dock_v2_rain_mask.webp",
   "env_map": "v2_orange_env.webp",
   "chunks": [
-    "orange_v2/part0.spz?v=v29vcm",
-    "orange_v2/part1.spz?v=v29vcm",
-    "orange_v2/part2.spz?v=v29vcm",
-    "orange_v2/part3.spz?v=v29vcm",
-    "orange_v2/part4.spz?v=v29vcm",
-    "orange_v2/part5.spz?v=v29vcm"
+    "orange_v2/part0.spz?v=v2rhg1",
+    "orange_v2/part1.spz?v=v2rhg1",
+    "orange_v2/part2.spz?v=v2rhg1",
+    "orange_v2/part3.spz?v=v2rhg1",
+    "orange_v2/part4.spz?v=v2rhg1",
+    "orange_v2/part5.spz?v=v2rhg1"
   ],
   "chunk_mib": [
-    15.96,
-    15.96,
-    15.96,
-    15.96,
-    15.96,
-    15.96
+    17.25,
+    17.25,
+    17.25,
+    17.24,
+    17.24,
+    17.23
   ],
   "lights": "v2_orange_lights.json"
 }

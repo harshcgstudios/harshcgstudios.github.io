@@ -260,7 +260,7 @@
     <div class="splash-grid">
       <button type="button" class="splash-card featured" data-mode="bluehour">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Cyber-Dock Blue-Hour Dusk" />
+          <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=2.6" alt="Cyber-Dock Blue-Hour Dusk" />
           <span class="splash-badge">3DGS · DUSK · 3D AUDIO</span>
         </div>
         <div class="splash-body">
@@ -272,7 +272,7 @@
 
       <button type="button" class="splash-card featured" data-mode="orange">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Cyber-Dock Mars Red Dust Storm" />
+          <img src="./thumbs/cyber_dock_v2_orange.webp?v=2.6" alt="Cyber-Dock Mars Red Dust Storm" />
           <span class="splash-badge">3DGS · MARS · GEIGER</span>
         </div>
         <div class="splash-body">
@@ -284,7 +284,7 @@
 
       <button type="button" class="splash-card" data-mode="blizzard">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Cyber-Dock Frozen Blizzard" />
+          <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=2.6" alt="Cyber-Dock Frozen Blizzard" />
           <span class="splash-badge">3DGS · BLIZZARD · HOWLING WIND</span>
         </div>
         <div class="splash-body">
@@ -296,7 +296,7 @@
 
       <button type="button" class="splash-card" data-mode="rain">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Cyber-Dock Thunderstorm Rain" />
+          <img src="./thumbs/cyber_dock_v2_rain.webp?v=2.6" alt="Cyber-Dock Thunderstorm Rain" />
           <span class="splash-badge">3DGS · RAINSTORM · 3D THUNDER</span>
         </div>
         <div class="splash-body">
@@ -308,7 +308,7 @@
 
       <button type="button" class="splash-card" data-mode="day">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Cyber-Dock Daytime Industrial" />
+          <img src="./thumbs/cyber_dock_v2_day.webp?v=2.6" alt="Cyber-Dock Daytime Industrial" />
           <span class="splash-badge">3DGS MASTER · 16 HRS</span>
         </div>
         <div class="splash-body">
@@ -341,19 +341,19 @@
   <!-- Compact Bottom-Right 5-World Switcher Dock -->
   <div class="env-dock hidden" id="envDock" role="group" aria-label="Switch environment">
     <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk">
-      <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=1" alt="Dusk" /><span>Dusk</span>
+      <img src="./thumbs/cyber_dock_v2_bluehour.webp?v=2.6" alt="Dusk" /><span>Dusk</span>
     </button>
     <button type="button" class="env-pill" data-mode="orange" title="Mars · Red Dust Storm">
-      <img src="./thumbs/cyber_dock_v2_orange.webp?v=1" alt="Mars" /><span>Mars</span>
+      <img src="./thumbs/cyber_dock_v2_orange.webp?v=2.6" alt="Mars" /><span>Mars</span>
     </button>
     <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard">
-      <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=1" alt="Blizzard" /><span>Blizzard</span>
+      <img src="./thumbs/cyber_dock_v2_blizzard.webp?v=2.6" alt="Blizzard" /><span>Blizzard</span>
     </button>
     <button type="button" class="env-pill" data-mode="rain" title="Thunderstorm Rain">
-      <img src="./thumbs/cyber_dock_v2_rain.webp?v=1" alt="Rain" /><span>Rain</span>
+      <img src="./thumbs/cyber_dock_v2_rain.webp?v=2.6" alt="Rain" /><span>Rain</span>
     </button>
     <button type="button" class="env-pill" data-mode="day" title="Daytime Industrial">
-      <img src="./thumbs/cyber_dock_v2_day.webp?v=1" alt="Day" /><span>Day</span>
+      <img src="./thumbs/cyber_dock_v2_day.webp?v=2.6" alt="Day" /><span>Day</span>
     </button>
   </div>
 
@@ -475,13 +475,13 @@
     bindElev("upBtn", 1); bindElev("dnBtn", -1);
 
     // Strictly V2 models directory (never touches V1!)
-    const dayParamUrl = params.get("world") || "./models/v2/day_v2.world.json";
+    const dayParamUrl = params.get("world") || "./models/v2/day_v2.world.json?v=2.6";
     const MODELS_BASE = new URL("./", new URL(dayParamUrl, location.href)).href;
     const WORLD_META_URLS = {
       day:      new URL(dayParamUrl, location.href).href,
-      bluehour: new URL("bluehour_v2.world.json?v=2.5", MODELS_BASE).href,
-      orange:   new URL("orange_v2.world.json", MODELS_BASE).href,
-      blizzard: new URL("blizzard_v2.world.json?v=2.5", MODELS_BASE).href,
+      bluehour: new URL("bluehour_v2.world.json?v=2.6", MODELS_BASE).href,
+      orange:   new URL("orange_v2.world.json?v=2.6", MODELS_BASE).href,
+      blizzard: new URL("blizzard_v2.world.json?v=2.6", MODELS_BASE).href,
     };
 
     const MODE_INFO = {

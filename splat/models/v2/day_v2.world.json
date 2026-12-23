@@ -27,28 +27,28 @@
   ],
   "move_scale": 10.50438160867499,
   "num_cameras": 7098,
-  "title": "Cyber-Dock 360° V2 · Daytime Hyper-Detail",
+  "title": "Cyber-Dock 360° V2.6 · Daytime Industrial + VTOL Ship",
   "cameras": 38,
-  "splats_total": 5000000,
+  "splats_total": 5400000,
   "sh_degree": 1,
   "fx": "cyber_dock_v2.fx.json",
   "depth": "cyber_dock_v2.depth_hi.bin",
   "rain_mask": "cyber_dock_v2_rain_mask.webp",
   "env_map": "cyber_dock_env.webp",
   "chunks": [
-    "day_v2/part0.spz?v=v2940i",
-    "day_v2/part1.spz?v=v2940i",
-    "day_v2/part2.spz?v=v2940i",
-    "day_v2/part3.spz?v=v2940i",
-    "day_v2/part4.spz?v=v2940i",
-    "day_v2/part5.spz?v=v2940i"
+    "day_v2/part0.spz?v=v2x2kq",
+    "day_v2/part1.spz?v=v2x2kq",
+    "day_v2/part2.spz?v=v2x2kq",
+    "day_v2/part3.spz?v=v2x2kq",
+    "day_v2/part4.spz?v=v2x2kq",
+    "day_v2/part5.spz?v=v2x2kq"
   ],
   "chunk_mib": [
-    14.94,
-    14.94,
-    14.94,
-    14.95,
-    14.95,
-    14.95
+    16.14,
+    16.13,
+    16.14,
+    16.15,
+    16.15,
+    16.16
   ]
 }

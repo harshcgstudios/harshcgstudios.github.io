@@ -27,29 +27,29 @@
   ],
   "move_scale": 10.50438160867499,
   "num_cameras": 7098,
-  "title": "Cyber-Dock 360° V2.5 · Frozen Blizzard Hyper-Detail",
+  "title": "Cyber-Dock 360° V2.6 · Frozen Blizzard + VTOL Ship",
   "cameras": 38,
-  "splats_total": 5200000,
+  "splats_total": 5400000,
   "sh_degree": 1,
   "fx": "cyber_dock_v2.fx.json",
   "depth": "cyber_dock_v2.depth_hi.bin",
   "rain_mask": "cyber_dock_v2_rain_mask.webp",
   "env_map": "v2_blizzard_env.webp",
   "chunks": [
-    "blizzard_v2/part0.spz?v=v23e69",
-    "blizzard_v2/part1.spz?v=v23e69",
-    "blizzard_v2/part2.spz?v=v23e69",
-    "blizzard_v2/part3.spz?v=v23e69",
-    "blizzard_v2/part4.spz?v=v23e69",
-    "blizzard_v2/part5.spz?v=v23e69"
+    "blizzard_v2/part0.spz?v=v2z2x5",
+    "blizzard_v2/part1.spz?v=v2z2x5",
+    "blizzard_v2/part2.spz?v=v2z2x5",
+    "blizzard_v2/part3.spz?v=v2z2x5",
+    "blizzard_v2/part4.spz?v=v2z2x5",
+    "blizzard_v2/part5.spz?v=v2z2x5"
   ],
   "chunk_mib": [
-    17.09,
-    17.09,
-    17.09,
-    17.1,
-    17.1,
-    17.1
+    17.71,
+    17.71,
+    17.7,
+    17.7,
+    17.7,
+    17.69
   ],
   "lights": "v2_blizzard_lights.json",
   "ice_mask": "v2_blizzard_ice_mask.webp"
