@@ -27,9 +27,9 @@
   ],
   "move_scale": 10.551291087543206,
   "num_cameras": 10824,
-  "title": "Cyber-Dock 360\u00b0 \u00b7 BR2049 Radioactive Orange Dust (Retrained 6M 2K 3DGS)",
+  "title": "Cyber-Dock 360° · BR2049 Radioactive Orange Dust (V2 Ultra-Sharp 2K 3DGS)",
   "cameras": 44,
-  "splats_total": 3650000,
+  "splats_total": 5000000,
   "sh_degree": 1,
   "fx": "cyber_dock_44cam.fx.json",
   "depth": "cyber_dock_44cam.depth_hi.bin",
@@ -37,19 +37,19 @@
   "env_map": "orange_env.webp",
   "lights": "orange_lights.json",
   "chunks": [
-    "orange_2k/part0.spz?v=mxzgtriv",
-    "orange_2k/part1.spz?v=mxzgtriv",
-    "orange_2k/part2.spz?v=mxzgtriv",
-    "orange_2k/part3.spz?v=mxzgtriv",
-    "orange_2k/part4.spz?v=mxzgtriv",
-    "orange_2k/part5.spz?v=mxzgtriv"
+    "orange_2k/part0.spz?v=mxzjikul",
+    "orange_2k/part1.spz?v=mxzjikul",
+    "orange_2k/part2.spz?v=mxzjikul",
+    "orange_2k/part3.spz?v=mxzjikul",
+    "orange_2k/part4.spz?v=mxzjikul",
+    "orange_2k/part5.spz?v=mxzjikul"
   ],
   "chunk_mib": [
-    10.94,
-    10.94,
-    10.94,
-    10.94,
-    10.93,
-    10.93
+    15.82,
+    15.82,
+    15.82,
+    15.82,
+    15.82,
+    15.82
   ]
 }

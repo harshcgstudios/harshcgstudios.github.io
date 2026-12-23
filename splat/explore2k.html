@@ -265,8 +265,8 @@
     <div class="splash-grid">
       <button type="button" class="splash-card" data-mode="bluehour">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_bluehour.webp" alt="Blade Runner Blue-Hour Dusk 2K" />
-          <span class="splash-badge">NEW 2K · FLICKER LIGHTS</span>
+          <img src="./thumbs/cyber_dock_bluehour.webp?v=2" alt="Blade Runner Blue-Hour Dusk 2K" />
+          <span class="splash-badge">V2 ULTRA-SHARP 2K · 5.0M</span>
         </div>
         <div class="splash-body">
           <h2>Blade Runner Blue-Hour Dusk</h2>
@@ -277,8 +277,8 @@
 
       <button type="button" class="splash-card" data-mode="orange">
         <div class="splash-thumb-wrap">
-          <img src="./thumbs/cyber_dock_orange.webp" alt="BR2049 Radioactive Orange Dust 2K" />
-          <span class="splash-badge">NEW 2K · HEAT SHIMMER</span>
+          <img src="./thumbs/cyber_dock_orange.webp?v=2" alt="BR2049 Radioactive Orange Dust 2K" />
+          <span class="splash-badge">V2 ULTRA-SHARP 2K · 5.0M</span>
         </div>
         <div class="splash-body">
           <h2>BR2049 Radioactive Orange Dust</h2>
@@ -345,10 +345,10 @@
   <!-- Compact 5-Thumbnail Bottom-Right Switcher Dock -->
   <div class="env-dock hidden" id="envDock" role="group" aria-label="Switch environment">
     <button type="button" class="env-pill" data-mode="bluehour" title="Blade Runner Blue-Hour Dusk 2K">
-      <img src="./thumbs/cyber_dock_bluehour.webp" alt="Dusk" /><span>Dusk</span>
+      <img src="./thumbs/cyber_dock_bluehour.webp?v=2" alt="Dusk" /><span>Dusk</span>
     </button>
     <button type="button" class="env-pill" data-mode="orange" title="BR2049 Radioactive Orange 2K">
-      <img src="./thumbs/cyber_dock_orange.webp" alt="Orange" /><span>Orange</span>
+      <img src="./thumbs/cyber_dock_orange.webp?v=2" alt="Orange" /><span>Orange</span>
     </button>
     <button type="button" class="env-pill" data-mode="blizzard" title="Frozen Blizzard 2K">
       <img src="./thumbs/cyber_dock_blizzard.webp" alt="Blizzard" /><span>Blizzard</span>
@@ -384,9 +384,9 @@
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
     import { createCyberDockFX } from "./fx-engine.js?v=5.4";
     import { createSpatialAudio } from "./audio-engine.js?v=2.1";
-    import { createBluehourFX } from "./fx-bluehour.js?v=1.4";
+    import { createBluehourFX } from "./fx-bluehour.js?v=2.1";
     import { createBluehourAudio } from "./audio-bluehour.js?v=1.0";
-    import { createOrangeFX } from "./fx-orange.js?v=1.3";
+    import { createOrangeFX } from "./fx-orange.js?v=2.1";
     import { createOrangeAudio } from "./audio-orange.js?v=1.0";
     import { createBlizzardFX } from "./fx-blizzard.js?v=4.1";
     import { createBlizzardAudio } from "./audio-blizzard.js?v=4.0";
@@ -395,7 +395,7 @@
     const canvas = $("view");
     const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 2000);
     // sortRadial: false enforces exact view-Z sorting matching gsplat 1:1 with zero wide-FOV shadow pop-through!
@@ -475,8 +475,8 @@
     const MODE_INFO = {
       day:      { kind: "day",      title: "Cyber-Dock · Daytime",           envBtn: null,      sub: "44-Cam Master · Live Steam, Smoke & Sparks" },
       rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",   sub: "Live SSR Puddles, Lightning & 3D Thunder" },
-      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: "FLICKER", sub: "2K 3DGS · Flickering Neon Lights + Wet Ripple SSR" },
-      orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange 2K",  envBtn: "SHIMMER", sub: "2K 3DGS · GPU Heat Shimmer + Fallout + Geiger" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: "FLICKER", sub: "V2 Ultra-Sharp 5.0M · Flickering Neon + Wet Reflections" },
+      orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange 2K",  envBtn: "SHIMMER", sub: "V2 Ultra-Sharp 5.0M · Heat Shimmer + Fallout + Geiger" },
       blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard 2K",envBtn: "ICE FX",  sub: "2K 3DGS · 3D Icicles + Swirling Snow + Arctic Wind" },
     };
 
@@ -520,7 +520,7 @@
             isMobile, depthBuffer,
             fluidBaseDir: MODELS_BASE,
             iceMaskUrl: "./models/blizzard_ice_mask.webp",
-            envMapUrl: "./models/bluehour_env.webp",
+            envMapUrl: "./models/bluehour_env.webp?v=2.1",
             sceneLights: lightsMap.bluehour,
             onSparkArc,
           });

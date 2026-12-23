@@ -215,25 +215,25 @@ const PLUME_FRAG = /* glsl */ `
       col = mix(col, vec3(0.18, 0.28, 0.44), vStyle.z * 0.55);
     }
 
-    // Live flickering magenta neon scatter inside nearby steam (natural translucent tint, never flat bubblegum!)
+    // Subtle realistic neon rim-scatter inside nearby twilight steam (wispy atmospheric vapour, never flat pink!)
     float dPink = length(vWorldPos - uNeonPos);
-    float pinkHit = smoothstep(8.5, 1.4, dPink) * uNeonFlicker;
-    col = mix(col, vec3(0.92, 0.30, 0.56), clamp(pinkHit * (0.28 + 0.24 * (1.0 - a * 0.45)), 0.0, 0.44));
+    float pinkHit = smoothstep(7.5, 1.8, dPink) * uNeonFlicker;
+    col = mix(col, vec3(0.76, 0.26, 0.48), clamp(pinkHit * (0.10 + 0.10 * (1.0 - a * 0.55)), 0.0, 0.18));
 
-    // Warm sodium-amber dock floodlight scatter into steam near dock platform
+    // Subtle warm sodium-amber dock floodlight scatter into steam near dock platform
     float dAmber = length(vWorldPos - vec3(0.0, 0.4, -5.8));
-    col += vec3(1.0, 0.62, 0.20) * smoothstep(9.5, 1.8, dAmber) * 0.38 * uSodiumFlicker;
+    col += vec3(0.95, 0.56, 0.18) * smoothstep(8.5, 1.8, dAmber) * 0.24 * uSodiumFlicker;
 
-    // Electric cyan dock console bounce
+    // Restrained cyan dock console rim
     float dCyan = length(vWorldPos - vec3(0.15, -1.15, -6.25));
-    col += vec3(0.08, 0.85, 0.96) * smoothstep(6.8, 1.2, dCyan) * 0.32;
+    col += vec3(0.06, 0.72, 0.85) * smoothstep(5.2, 1.2, dCyan) * 0.18;
 
     // Left viaduct flickering crimson lamp
     float dLeft = length(vWorldPos - vec3(-8.8, 2.2, -2.8));
-    col += vec3(1.0, 0.22, 0.30) * smoothstep(9.0, 1.8, dLeft) * 0.34 * uLeftFlicker;
+    col += vec3(0.90, 0.18, 0.26) * smoothstep(8.0, 1.8, dLeft) * 0.20 * uLeftFlicker;
 
     if (uLinearOut > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
-    gl_FragColor = vec4(col, clamp(a * baseAlpha, 0.0, 0.90));
+    gl_FragColor = vec4(col, clamp(a * baseAlpha, 0.0, 0.74));
   }
 `;
 
@@ -498,10 +498,11 @@ const WET_FLOOR_FRAG = /* glsl */ `
 
   vec3 wetSpec(vec3 wPos, vec3 V, vec3 N, vec3 lPos, vec3 lCol, float power) {
     vec3 toL = lPos - wPos;
-    float d2 = dot(toL, toL) + 3.2;
+    float d2 = dot(toL, toL) + 5.5;
     vec3 H = normalize(normalize(toL) + V);
     float ndh = max(0.0, dot(N, H));
-    return lCol * (pow(ndh, 52.0) * 1.15 + pow(ndh, 11.0) * 0.28) * (power / d2);
+    // Crisp, tight wet-asphalt Fresnel micro-glint ONLY (ZERO wide garish pink/cyan floor blotches!)
+    return lCol * (pow(ndh, 150.0) * 0.85 + pow(ndh, 42.0) * 0.08) * (power / d2);
   }
 
   void main() {
@@ -558,22 +559,24 @@ const WET_FLOOR_FRAG = /* glsl */ `
       }
     }
 
-    // Extract bright reflective lights/sky smoothly over dark wet concrete (pure additive, zero dark patches!)
-    float brightRefl = smoothstep(0.20, 0.75, max(reflCol.r, max(reflCol.g, reflCol.b)));
-    vec3 wetAdd = reflCol * brightRefl * fresnel * 0.44;
+    // Extract ONLY crisp grazing-angle bright reflections over dark wet concrete (zero painted floor patches!)
+    float grazFresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.6);
+    float brightRefl = smoothstep(0.32, 0.82, max(reflCol.r, max(reflCol.g, reflCol.b)));
+    vec3 wetAdd = reflCol * brightRefl * grazFresnel * 0.28;
 
-    // 2. Ripple-perturbed specular streaks from the live flickering neon signs, sodium dock lamps & cyan screens!
-    vec3 spec =
-      wetSpec(vWorldPos, V, N, vec3(12.04, 2.51, 3.82),    vec3(1.0, 0.14, 0.62), 54.0 * uNeonFlicker) * 0.36 +
-      wetSpec(vWorldPos, V, N, vec3(20.03, 3.41, -13.72),  vec3(1.0, 0.18, 0.58), 48.0 * uFarNeonFlicker) * 0.30 +
-      wetSpec(vWorldPos, V, N, vec3(-1.8, 1.1, -5.8),      vec3(1.0, 0.66, 0.22), 28.0 * uSodiumFlicker) * 0.32 +
-      wetSpec(vWorldPos, V, N, vec3(2.1, 1.1, -5.6),       vec3(1.0, 0.66, 0.22), 28.0 * uSodiumFlicker) * 0.32 +
-      wetSpec(vWorldPos, V, N, vec3(0.15, -1.15, -6.25),   vec3(0.10, 0.92, 1.0), 22.0 * uCyanPulse) * 0.32 +
-      wetSpec(vWorldPos, V, N, vec3(-9.2, 2.4, -2.6),      vec3(1.0, 0.22, 0.28), 34.0 * uLeftFlicker) * 0.28;
+    // 2. Crisp narrow ripple-perturbed wet glints strictly at grazing angles (zero wide color stains!)
+    vec3 spec = (
+      wetSpec(vWorldPos, V, N, vec3(12.04, 2.51, 3.82),    vec3(1.0, 0.22, 0.60), 22.0 * uNeonFlicker) * 0.22 +
+      wetSpec(vWorldPos, V, N, vec3(20.03, 3.41, -13.72),  vec3(1.0, 0.24, 0.58), 20.0 * uFarNeonFlicker) * 0.18 +
+      wetSpec(vWorldPos, V, N, vec3(-1.8, 1.1, -5.8),      vec3(1.0, 0.66, 0.24), 16.0 * uSodiumFlicker) * 0.22 +
+      wetSpec(vWorldPos, V, N, vec3(2.1, 1.1, -5.6),       vec3(1.0, 0.66, 0.24), 16.0 * uSodiumFlicker) * 0.22 +
+      wetSpec(vWorldPos, V, N, vec3(1.42, -1.69, -6.59),   vec3(0.14, 0.88, 0.96), 8.0 * uCyanPulse) * 0.18 +
+      wetSpec(vWorldPos, V, N, vec3(-9.2, 2.4, -2.6),      vec3(1.0, 0.22, 0.28), 16.0 * uLeftFlicker) * 0.18
+    ) * (0.20 + 0.80 * grazFresnel);
 
     // Subtle raindrop ring sparkle catch on wet tarmac
-    float ringSpec = length(rip) * 3.8 * (0.4 + 0.6 * fresnel);
-    vec3 outCol = (wetAdd + spec + vec3(0.28, 0.45, 0.72) * ringSpec * 0.18) * yard * vis;
+    float ringSpec = length(rip) * 2.4 * grazFresnel;
+    vec3 outCol = (wetAdd + spec + vec3(0.24, 0.40, 0.66) * ringSpec * 0.12) * yard * vis;
     if (max(outCol.r, max(outCol.g, outCol.b)) < 0.004) discard;
     gl_FragColor = vec4(outCol, 1.0);
   }
@@ -767,14 +770,14 @@ export function createBluehourFX(fxConfig, {
       em, w: wBase, h: hBase, yBias: yBaseBias, depthOff: 0.0,
       anchorU: 0.41, anchorV: 0.945, flipU: 0.0,
       fps: (isHero ? 11.4 : 9.8) * (0.90 + 0.20 * seed),
-      phase: seed * 48.0, opacity: isHero ? 0.76 : 0.62, bright: isHero ? 0.94 : 0.86, haze: isHero ? 0.06 : 0.14,
+      phase: seed * 48.0, opacity: isHero ? 0.54 : 0.46, bright: isHero ? 0.80 : 0.74, haze: isHero ? 0.06 : 0.14,
       camD2: 0,
     });
     steamInstances.push({
       em, w: wBase * 1.12, h: hBase * 0.95, yBias: yBaseBias + 0.06, depthOff: isHero ? 0.26 : 0.18,
       anchorU: 0.41, anchorV: 0.945, flipU: 1.0,
       fps: (isHero ? 9.1 : 8.1) * (0.90 + 0.20 * hash1(i * 31.7)),
-      phase: (seed * 48.0 + 23.0) % 48.0, opacity: (isHero ? 0.76 : 0.62) * 0.34, bright: 0.86, haze: 0.10,
+      phase: (seed * 48.0 + 23.0) % 48.0, opacity: (isHero ? 0.54 : 0.46) * 0.30, bright: 0.74, haze: 0.10,
       camD2: 0,
     });
   }
@@ -1218,7 +1221,7 @@ export function createBluehourFX(fxConfig, {
         }
         if (sys.arcAge < sys.arcDur) {
           const af = Math.sin((sys.arcAge / sys.arcDur) * Math.PI);
-          pushQuad(ox, oy, oz, 0, 0, 0, 1.05, 1.05, af * 0.85, 1.0, 0.72, 0.92, 1.0);
+          pushQuad(ox, oy, oz, 0, 0, 0, 0.32, 0.32, af * 0.68, 1.0, 0.80, 0.94, 1.0);
           if (af > bestArcI) { bestArcI = af; arcX = ox; arcY = oy; arcZ = oz; }
         }
         for (let si = 0; si < sys.sparks.length; si++) {
@@ -1350,14 +1353,15 @@ export function createBluehourFX(fxConfig, {
       lightPosR[idx].set(x, y, z, r);
       lightColI[idx].set(cr, cg, cb, deltaI);
     };
-    setDynLight(0, 12.04, 2.51, 3.82,   17.5, 1.0, 0.14, 0.60, (fRightNeon - 0.85) * 0.72);   // Right hero pink neon
-    setDynLight(1, 20.03, 3.41, -13.72, 20.0, 1.0, 0.18, 0.58, (fFarNeon - 0.85) * 0.68);     // Far right magenta billboard
-    setDynLight(2, -1.85, 0.85, -5.9,   11.5, 1.0, 0.64, 0.20, (fSodiumL - 0.86) * 0.55);     // Left dock sodium floodlight
-    setDynLight(3, 2.15,  0.90, -5.7,   11.5, 1.0, 0.64, 0.20, (fSodiumR - 0.86) * 0.55);     // Right dock sodium floodlight
-    setDynLight(4, 0.15, -1.15, -6.25,   8.5, 0.08, 0.92, 1.0, (fCyan - 0.85) * 0.65);        // Dock cyan console glow
-    setDynLight(5, -9.2,  2.35, -2.6,   15.0, 1.0, 0.20, 0.28, (fLeftLamp - 0.82) * 0.78);    // Faulty flickering left viaduct lamp
-    setDynLight(6, -7.2,  2.60,  4.5,   13.0, 1.0, 0.18, 0.16, fRearStrobe * 0.42);           // Rear crimson warning strobe
-    setDynLight(7, arcX,  arcY,  arcZ,  14.5, 0.85, 0.94, 1.0, bestArcI * 0.85);              // Live overhead wire-spark flash!
+    // Subtle, crisp localized 3D flickering illumination around real light fixtures (never paints wide color stains!)
+    setDynLight(0, 12.04, 2.51, 3.82,   12.0, 1.0, 0.18, 0.58, (fRightNeon - 0.85) * 0.42);   // Right hero pink neon
+    setDynLight(1, 20.03, 3.41, -13.72, 14.0, 1.0, 0.20, 0.56, (fFarNeon - 0.85) * 0.40);     // Far right magenta billboard
+    setDynLight(2, -1.85, 0.85, -5.9,    9.5, 1.0, 0.64, 0.22, (fSodiumL - 0.86) * 0.38);     // Left dock sodium floodlight
+    setDynLight(3, 2.15,  0.90, -5.7,    9.5, 1.0, 0.64, 0.22, (fSodiumR - 0.86) * 0.38);     // Right dock sodium floodlight
+    setDynLight(4, 1.42, -1.69, -6.59,   4.8, 0.12, 0.88, 0.96, (fCyan - 0.85) * 0.34);       // Real right dock cyan console
+    setDynLight(5, -9.2,  2.35, -2.6,   11.5, 1.0, 0.22, 0.28, (fLeftLamp - 0.82) * 0.46);    // Faulty flickering left viaduct lamp
+    setDynLight(6, -7.2,  2.60,  4.5,   10.0, 1.0, 0.18, 0.16, fRearStrobe * 0.28);           // Rear crimson warning strobe
+    setDynLight(7, arcX,  arcY,  arcZ,   7.0, 0.85, 0.94, 1.0, bestArcI * 0.34);              // Crisp localized wire-spark pop!
 
     postUniforms.uTime.value = simTime;
     postUniforms.uDusk.value = duskFactor;

@@ -384,41 +384,40 @@ const ORANGE_POST_FRAG = /* glsl */ `
     reconstructWorldPos(uCamPos, rayD, wPos, dCam, dOrig);
 
     // 1. REAL-TIME RISING THERMAL HEAT SHIMMER REFRACTION!
-    // Strongest across mid-to-far scorching skyline, hot yard horizon, and rising exhaust vent plumes;
-    // gentle/near-zero on close foreground crates (<4m) so close-up metal textures stay tack-sharp!
+    // Strictly restricted to distant skyline (> 14m) & thin exhaust vent plumes so ALL foreground crates,
+    // cables, dock & mid-ground viaduct beams stay 100% tack-sharp with zero distortion blur!
     vec2 sampleUv = vUv;
     float ventHeat = 0.0;
     if (uRad * uShimmer > 0.005) {
-      float farWeight = smoothstep(4.2, 22.0, dCam);
-      float horizBand = exp(-abs(rayD.y - 0.02) * 3.2) * 0.72 + 0.28;
-      float groundBake = smoothstep(uFloorY + 6.5, uFloorY + 0.2, wPos.y) * smoothstep(3.0, 10.0, dCam) * 0.55;
+      float farWeight = smoothstep(14.0, 34.0, dCam);
+      float horizBand = exp(-abs(rayD.y - 0.03) * 3.8) * 0.75 + 0.25;
 
-      // Intense localized rising heat plumes directly above the 3 scorching exhaust vents
+      // Localized rising convection shimmer directly above the hot exhaust vents
       for (int vi = 0; vi < 3; vi++) {
         vec3 vp = uHotVents[vi];
         vec3 toV = vp - uCamPos;
         float projT = dot(toV, rayD);
-        if (projT > 1.0 && projT < dCam + 3.0) {
+        if (projT > 2.5 && projT < dCam + 2.5) {
           vec3 closest = uCamPos + rayD * projT;
           float rXZ = length(closest.xz - vp.xz);
           float hAbove = closest.y - vp.y;
-          if (hAbove > -0.6 && hAbove < 8.5) {
-            float colMask = smoothstep(2.6, 0.35, rXZ) * smoothstep(-0.6, 0.5, hAbove) * smoothstep(8.5, 1.5, hAbove);
+          if (hAbove > -0.4 && hAbove < 7.0) {
+            float colMask = smoothstep(1.8, 0.25, rXZ) * smoothstep(-0.4, 0.5, hAbove) * smoothstep(7.0, 1.5, hAbove);
             ventHeat = max(ventHeat, colMask);
           }
         }
       }
 
-      float heatAmt = clamp(farWeight * horizBand * 0.68 + groundBake * 0.7 + ventHeat * 0.95, 0.0, 1.25) * uRad * uShimmer;
+      float heatAmt = clamp(farWeight * horizBand * 0.75 + ventHeat * 0.75, 0.0, 1.0) * uRad * uShimmer;
 
-      // Multi-octave upward-convecting thermal refraction waves (realistic telephoto desert heat haze!)
-      vec2 q1 = vec2(vUv.x * 24.0 + rayD.x * 4.5, vUv.y * 16.0 - uTime * 2.60);
-      vec2 q2 = vec2(vUv.x * 52.0 - uTime * 0.7,  vUv.y * 38.0 - uTime * 5.20);
+      // Multi-octave upward-convecting thermal refraction waves (crisp telephoto desert mirage!)
+      vec2 q1 = vec2(vUv.x * 28.0 + rayD.x * 4.5, vUv.y * 18.0 - uTime * 2.80);
+      vec2 q2 = vec2(vUv.x * 58.0 - uTime * 0.7,  vUv.y * 42.0 - uTime * 5.60);
       float nx = (vnoise(q1) - 0.5) * 1.05 + (vnoise(q2) - 0.5) * 0.45;
       float ny = (vnoise(q1 + vec2(19.3, 7.1)) - 0.5) * 0.80 + (vnoise(q2 + vec2(11.7, 3.3)) - 0.5) * 0.40;
-      float ventWave = sin(vUv.y * 85.0 - uTime * 13.5 + vUv.x * 20.0) * ventHeat * 0.22;
+      float ventWave = sin(vUv.y * 90.0 - uTime * 14.0 + vUv.x * 20.0) * ventHeat * 0.18;
 
-      vec2 disp = vec2(nx + ventWave, ny * 0.68) * (0.0028 * heatAmt);
+      vec2 disp = vec2(nx + ventWave, ny * 0.65) * (0.0018 * heatAmt);
       float edgeSafe = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x) *
                        smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.97, vUv.y);
       sampleUv = clamp(vUv + disp * edgeSafe, vec2(0.002), vec2(0.998));
@@ -667,14 +666,14 @@ export function createOrangeFX(fxConfig, {
       em, w: wBase, h: hBase, yBias: yBaseBias, depthOff: 0.0,
       anchorU: 0.41, anchorV: 0.945, flipU: 0.0,
       fps: (isHero ? 12.2 : 10.6) * (0.90 + 0.20 * seed),
-      phase: seed * 48.0, opacity: isHero ? 0.68 : 0.56, bright: isHero ? 0.92 : 0.85, haze: isHero ? 0.12 : 0.22,
+      phase: seed * 48.0, opacity: isHero ? 0.50 : 0.42, bright: isHero ? 0.86 : 0.80, haze: isHero ? 0.14 : 0.22,
       camD2: 0,
     });
     steamInstances.push({
       em, w: wBase * 1.12, h: hBase * 0.95, yBias: yBaseBias + 0.06, depthOff: isHero ? 0.26 : 0.18,
       anchorU: 0.41, anchorV: 0.945, flipU: 1.0,
       fps: (isHero ? 9.8 : 8.6) * (0.90 + 0.20 * hash1(i * 31.7)),
-      phase: (seed * 48.0 + 23.0) % 48.0, opacity: (isHero ? 0.68 : 0.56) * 0.34, bright: 0.86, haze: 0.18,
+      phase: (seed * 48.0 + 23.0) % 48.0, opacity: (isHero ? 0.50 : 0.42) * 0.30, bright: 0.80, haze: 0.18,
       camD2: 0,
     });
   }
@@ -717,13 +716,13 @@ export function createOrangeFX(fxConfig, {
   const chimneyLayer = createPlumeLayerMesh(Math.max(1, chimneyInstances.length), basePlane, chimneyUniforms, 6);
   root.add(chimneyLayer.mesh);
 
-  // --- PASS 1D: Subtle Volumetric Diagonal Golden-Amber God-Rays (never blows out the rich orange sky!) ---
+  // --- PASS 1D: Cinematic Diagonal Golden-Amber BR2049 God-Rays (matching lookdev_03 concept!) ---
   const godRayUniformsList = [];
   const raySpecs = [
-    { pos: [ 6.5, 11.5, -24.0], w: 12.0, h: 36.0, rotY: -0.22, rotZ: -0.52, inten: 0.045, seed: 1.1 },
-    { pos: [14.0, 12.0, -20.0], w: 14.0, h: 38.0, rotY: -0.45, rotZ: -0.54, inten: 0.050, seed: 3.7 },
-    { pos: [-2.0, 10.5, -26.0], w: 10.5, h: 34.0, rotY:  0.10, rotZ: -0.50, inten: 0.038, seed: 6.4 },
-    { pos: [19.5, 11.0,  -9.0], w: 11.5, h: 34.0, rotY: -0.95, rotZ: -0.52, inten: 0.040, seed: 9.2 },
+    { pos: [ 5.5, 12.5, -25.0], w: 13.0, h: 38.0, rotY: -0.18, rotZ: -0.58, inten: 0.068, seed: 1.1 },
+    { pos: [13.5, 13.0, -21.0], w: 15.0, h: 40.0, rotY: -0.42, rotZ: -0.60, inten: 0.075, seed: 3.7 },
+    { pos: [-2.5, 11.5, -27.0], w: 11.5, h: 36.0, rotY:  0.08, rotZ: -0.56, inten: 0.056, seed: 6.4 },
+    { pos: [19.5, 12.0, -10.0], w: 12.0, h: 36.0, rotY: -0.92, rotZ: -0.58, inten: 0.052, seed: 9.2 },
   ];
   for (const rs of raySpecs) {
     const u = { uTime: { value: 0 }, uIntensity: { value: rs.inten }, uSeed: { value: rs.seed }, uLinearOut: { value: 1.0 } };
@@ -1117,7 +1116,7 @@ export function createOrangeFX(fxConfig, {
         }
         if (sys.arcAge < sys.arcDur) {
           const af = Math.sin((sys.arcAge / sys.arcDur) * Math.PI);
-          pushQuad(ox, oy, oz, 0, 0, 0, 1.0, 1.0, af * 0.82, 1.0, 1.0, 0.82, 0.45);
+          pushQuad(ox, oy, oz, 0, 0, 0, 0.30, 0.30, af * 0.58, 1.0, 1.0, 0.82, 0.44);
           if (af > bestArcI) { bestArcI = af; arcX = ox; arcY = oy; arcZ = oz; }
         }
         for (let si = 0; si < sys.sparks.length; si++) {
@@ -1177,40 +1176,36 @@ export function createOrangeFX(fxConfig, {
         }
       }
 
-      // Pulsing crimson radioactive hazard beacons piercing the orange dust skyline
+      // Pulsing crimson radioactive hazard beacons piercing the orange dust skyline (soft atmospheric dot, zero cartoony star-flare!)
       for (let bi = 0; bi < beaconEmitters.length; bi++) {
         const em = beaconEmitters[bi];
         const pulse = Math.pow(0.5 + 0.5 * Math.sin(simTime * 2.2 + bi * 1.8), 3.8);
         if (pulse > 0.03) {
-          const sz = (em.radius || 0.75) * (1.2 + 1.3 * pulse);
-          pushQuad(em.pos[0], em.pos[1], em.pos[2], 0, 0, 0, sz, sz, pulse * 0.92, 1.0, 1.0, 0.14, 0.08);
-          pushQuad(em.pos[0], em.pos[1], em.pos[2], 0, 0, 0, sz * 1.4, sz * 0.42, pulse * 0.42, 2.0, 1.0, 0.25, 0.12);
+          const sz = (em.radius || 0.70) * (0.95 + 0.85 * pulse);
+          pushQuad(em.pos[0], em.pos[1], em.pos[2], 0, 0, 0, sz, sz, pulse * 0.72, 1.0, 1.0, 0.14, 0.08);
         }
       }
 
-      // Crisp deduplicated emerald-cyan consoles & crimson hazard lights (zero over-bright stacked blobs!)
+      // Crisp deduplicated emerald-cyan consoles & crimson hazard lights (zero starbursts or stacked blobs!)
       for (let li = 0; li < extraLights.length; li++) {
         const lt = extraLights[li];
         const [lx, ly, lz] = lt.pos;
         const [cr, cg, cb] = lt.color;
         const dist = lt.dist || 20.0;
         const seed = li * 2.31 + 0.5;
-        let sz = Math.max(0.36, Math.min(1.45, 0.36 + dist * 0.020));
-        let alpha = 0.16;
+        let sz = Math.max(0.32, Math.min(1.15, 0.30 + dist * 0.016));
+        let alpha = 0.14;
 
         if (lt.kind === "cyan_console") {
           const flick = cyanPulse * (0.92 + 0.08 * Math.sin(simTime * 19.0 + seed));
-          alpha = 0.20 * flick;
-          sz *= 0.72;
+          alpha = 0.18 * flick;
+          sz *= 0.65;
         } else {
           const p = Math.pow(0.5 + 0.5 * Math.sin(simTime * 2.2 + seed), 3.8);
-          alpha = 0.10 + 0.34 * p;
-          if (p > 0.62) {
-            pushQuad(lx, ly, lz, 0, 0, 0, sz * 1.45, sz * 0.34, p * 0.26, 2.0, 1.0, 0.16, 0.10);
-          }
+          alpha = 0.08 + 0.26 * p;
         }
         if (alpha > 0.02) {
-          pushQuad(lx, ly, lz, 0, 0, 0, sz, sz, Math.min(0.46, alpha), 1.0, cr, cg, cb);
+          pushQuad(lx, ly, lz, 0, 0, 0, sz, sz, Math.min(0.38, alpha), 1.0, cr, cg, cb);
         }
       }
     }
@@ -1228,7 +1223,7 @@ export function createOrangeFX(fxConfig, {
     setDyn(2, 0.15, -1.15, -6.25,   8.0, 0.08, 0.88, 0.72, (cyanPulse - 0.55) * 0.55); // Stark emerald-cyan dock terminals
     setDyn(3, hotVents[0].x, hotVents[0].y + 1.0, hotVents[0].z, 10.5, 1.0, 0.46, 0.10, heatPulse * 0.26); // Hot vent thermal glow
     setDyn(4, hotVents[1].x, hotVents[1].y + 1.0, hotVents[1].z, 10.5, 1.0, 0.46, 0.10, heatPulse * 0.24); // Left vent thermal glow
-    setDyn(5, arcX,  arcY,  arcZ,  14.5, 1.0, 0.82, 0.44, bestArcI * 0.85);         // Live overhead wire-arc flash!
+    setDyn(5, arcX,  arcY,  arcZ,   7.0, 1.0, 0.82, 0.44, bestArcI * 0.36);         // Crisp localized wire-arc flash!
 
     postUniforms.uTime.value = simTime;
     postUniforms.uRad.value = radFactor;
