@@ -380,7 +380,7 @@
     import { createBlizzardFX } from "./fx-blizzard.js?v=6.2";
     import { createBlizzardAudio } from "./audio-blizzard.js?v=8.0";
     import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
-    import { createBluehourAudio } from "./audio-bluehour.js?v=1.0";
+    import { createBluehourAudio } from "./audio-bluehour.js?v=2.0";
     import { createOrangeFX } from "./fx-orange.js?v=2.1";
     import { createOrangeAudio } from "./audio-orange.js?v=1.0";
 
@@ -757,7 +757,7 @@
           if (kind === "day") {
             aud.update(dt, fx.simTime, camera, { rain: fx.rainFactor, redFlicker: fx.redFlicker, fxEnabled: fx.enabled });
           } else if (kind === "bluehour") {
-            aud.update(dt, fx.simTime, camera, { dusk: fx.duskFactor, fxEnabled: fx.enabled, neonFlicker: fx.neonFlicker, leftFlicker: fx.leftFlicker });
+            aud.update(dt, fx.simTime, camera, { dusk: fx.enabled ? 1.0 : 0.0, fxEnabled: fx.enabled, neonFlicker: fx.neonFlicker, leftFlicker: fx.leftFlicker });
           } else if (kind === "orange") {
             aud.update(dt, fx.simTime, camera, { rad: fx.enabled ? 1.0 : 0.0, fxEnabled: fx.enabled, hotVents: fx.hotVents });
           } else if (kind === "blizzard") {
