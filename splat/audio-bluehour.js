@@ -132,9 +132,46 @@ export function createBluehourAudio(fxConfig) {
     }
   }
 
+  function triggerThunder(pos, delaySec = 0.55, intensity = 1.0) {
+    if (!ctx || !enabled) return;
+    const t0 = ctx.currentTime + Math.max(0.05, delaySec);
+    const amp = Math.min(1.25, Math.max(0.35, intensity));
+
+    // Distant Blade Runner 3D HRTF thunderclap: crisp mid crack + deep rolling sub-bass sky rumble!
+    const pan = ctx.createPanner();
+    pan.panningModel = "HRTF"; pan.distanceModel = "inverse";
+    pan.refDistance = 18.0; pan.maxDistance = 140.0; pan.rolloffFactor = 0.55;
+    pan.positionX.value = pos[0]; pan.positionY.value = pos[1]; pan.positionZ.value = pos[2];
+    pan.connect(masterGain);
+
+    // 1. Initial distant bolt snap
+    const crack = ctx.createBufferSource(); crack.buffer = noiseBuf;
+    const cBP = ctx.createBiquadFilter(); cBP.type = "bandpass"; cBP.frequency.value = 620; cBP.Q.value = 0.7;
+    const cG = ctx.createGain();
+    cG.gain.setValueAtTime(0.0001, t0);
+    cG.gain.exponentialRampToValueAtTime(0.24 * amp, t0 + 0.025);
+    cG.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.42);
+    crack.connect(cBP); cBP.connect(cG); cG.connect(pan);
+    crack.start(t0, Math.random() * 2.5, 0.48);
+
+    // 2. Deep cinematic rolling thunder boom across the skyline
+    const boom = ctx.createBufferSource(); boom.buffer = noiseBuf; boom.loop = true;
+    const bLP = ctx.createBiquadFilter(); bLP.type = "lowpass";
+    bLP.frequency.setValueAtTime(190, t0);
+    bLP.frequency.exponentialRampToValueAtTime(62, t0 + 3.4);
+    const bG = ctx.createGain();
+    bG.gain.setValueAtTime(0.0001, t0);
+    bG.gain.exponentialRampToValueAtTime(0.46 * amp, t0 + 0.14);
+    bG.gain.exponentialRampToValueAtTime(0.22 * amp, t0 + 0.85);
+    bG.gain.exponentialRampToValueAtTime(0.28 * amp, t0 + 1.35);
+    bG.gain.exponentialRampToValueAtTime(0.0008, t0 + 3.8);
+    boom.connect(bLP); bLP.connect(bG); bG.connect(pan);
+    boom.start(t0, Math.random() * 2.0, 3.9);
+  }
+
   return {
     get enabled() { return enabled; },
     get musicEnabled() { return musicEnabled; },
-    setEnabled, setMusicEnabled, update, triggerSpark,
+    setEnabled, setMusicEnabled, update, triggerSpark, triggerThunder,
   };
 }

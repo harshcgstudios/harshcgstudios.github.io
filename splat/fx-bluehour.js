@@ -579,6 +579,49 @@ const CONE_FRAG = /* glsl */ `
   }
 `;
 
+// ============================================================================
+// PASS 1F: 3D BILLBOARD-RIBBON FORKED LIGHTNING STRIKING BACKGROUND SKYLINE TOWERS
+// ============================================================================
+const BOLT_VERT = /* glsl */ `
+  attribute vec3 aStart;
+  attribute vec3 aEnd;
+  attribute float aWidth;
+  attribute float aBright;
+  varying float vAcross;
+  varying float vAlong;
+  varying float vBright;
+  void main() {
+    vec3 segPos = mix(aStart, aEnd, position.x);
+    vec3 segDir = normalize(aEnd - aStart + vec3(0.0, 1e-4, 0.0));
+    vec3 toCam  = normalize(cameraPosition - segPos);
+    vec3 side   = normalize(cross(segDir, toCam));
+    vec3 worldPos = segPos + side * (position.y * aWidth);
+    vAcross = position.y;
+    vAlong = position.x;
+    vBright = aBright;
+    gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+  }
+`;
+
+const BOLT_FRAG = /* glsl */ `
+  precision mediump float;
+  uniform float uFlash;
+  varying float vAcross;
+  varying float vAlong;
+  varying float vBright;
+  void main() {
+    if (uFlash < 0.005) discard;
+    float ax = abs(vAcross);
+    float core = exp(-ax * ax * 16.0);
+    float halo = exp(-ax * 2.7) * 0.62;
+    float cap  = smoothstep(0.0, 0.06, vAlong) * smoothstep(1.0, 0.94, vAlong);
+    float amp  = (core * 1.85 + halo) * vBright * uFlash * (0.82 + 0.18 * cap);
+    if (amp < 0.004) discard;
+    vec3 col = mix(vec3(0.36, 0.64, 1.0), vec3(0.96, 0.99, 1.0), clamp(core * 1.25, 0.0, 1.0));
+    gl_FragColor = vec4(col * amp, 1.0);
+  }
+`;
+
 function createPlumeLayerMesh(count, basePlane, uniforms, renderOrder) {
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = basePlane.index;
@@ -618,6 +661,7 @@ export function createBluehourFX(fxConfig, {
   envMapUrl = "./models/bluehour_env.webp",
   sceneLights = [],
   onSparkArc = null,
+  onLightning = null,
 } = {}) {
   const emitters = Array.isArray(fxConfig?.emitters) ? fxConfig.emitters : [];
   const floorY = Number.isFinite(fxConfig?.floor_y) ? fxConfig.floor_y : -3.044;
@@ -961,6 +1005,156 @@ export function createBluehourFX(fxConfig, {
     windDir: [0.90, 0.42], onSparkArc,
   });
   root.add(liveWires.group);
+
+  // --- PASS 1F: Distant Skyline Tower-Striking 3D Forked Lightning + Upper Storm Cloud Sheet Flash! ---
+  // Exact 3D world spire tips measured from cyberdock_v25_bluehour_7m.ply (nudged ~4% forward to prevent depth z-fight!)
+  const TOWER_SPIRES = [
+    { name: "far_right_radar",  pos: [ 19.35,  9.20, -34.85], cloudH: 20.5, spread: 4.8 },
+    { name: "center_left_spire",pos: [-16.20,  8.10, -38.25], cloudH: 21.0, spread: 4.6 },
+    { name: "center_bg_spires", pos: [ -8.95,  5.60, -36.35], cloudH: 22.0, spread: 4.8 },
+    { name: "center_right_stk", pos: [ 17.75,  5.50, -51.40], cloudH: 26.0, spread: 5.5 },
+    { name: "left_striped_stk", pos: [-35.30, 25.50, -30.50], cloudH: 18.0, spread: 4.4 },
+    { name: "opposite_rear_twr",pos: [-24.50, 17.50,  28.50], cloudH: 20.0, spread: 4.8 },
+  ];
+  const MAX_BOLT_SEGS = 280;
+  const boltBasePlane = new THREE.PlaneGeometry(1, 2, 1, 1);
+  boltBasePlane.translate(0.5, 0, 0);
+  const boltGeo = new THREE.InstancedBufferGeometry();
+  boltGeo.index = boltBasePlane.index;
+  boltGeo.attributes.position = boltBasePlane.attributes.position;
+  const bStartArr  = new Float32Array(MAX_BOLT_SEGS * 3);
+  const bEndArr    = new Float32Array(MAX_BOLT_SEGS * 3);
+  const bWidthArr  = new Float32Array(MAX_BOLT_SEGS);
+  const bBrightArr = new Float32Array(MAX_BOLT_SEGS);
+  const bStartAttr  = new THREE.InstancedBufferAttribute(bStartArr, 3).setUsage(THREE.DynamicDrawUsage);
+  const bEndAttr    = new THREE.InstancedBufferAttribute(bEndArr, 3).setUsage(THREE.DynamicDrawUsage);
+  const bWidthAttr  = new THREE.InstancedBufferAttribute(bWidthArr, 1).setUsage(THREE.DynamicDrawUsage);
+  const bBrightAttr = new THREE.InstancedBufferAttribute(bBrightArr, 1).setUsage(THREE.DynamicDrawUsage);
+  boltGeo.setAttribute("aStart", bStartAttr);
+  boltGeo.setAttribute("aEnd", bEndAttr);
+  boltGeo.setAttribute("aWidth", bWidthAttr);
+  boltGeo.setAttribute("aBright", bBrightAttr);
+  boltGeo.instanceCount = 0;
+  const boltUniforms = { uFlash: { value: 0.0 } };
+  const boltMesh = new THREE.Mesh(boltGeo, new THREE.ShaderMaterial({
+    vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, uniforms: boltUniforms,
+    transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  }));
+  boltMesh.renderOrder = 9;
+  boltMesh.frustumCulled = false;
+  root.add(boltMesh);
+
+  let boltRngState = 987654321;
+  const boltRand = () => {
+    boltRngState = (boltRngState * 1664525 + 1013904223) >>> 0;
+    return boltRngState / 4294967296;
+  };
+
+  let activeStrike = null;
+  let nextStrikeIn = 2.0; // first dramatic tower strike ~2.0s into viewing Dusk!
+  let lastTowerIdx = -1;
+
+  function triggerTowerLightning(forceTowerIdx = -1) {
+    let tidx = forceTowerIdx;
+    if (tidx < 0 || tidx >= TOWER_SPIRES.length) {
+      const pool = boltRand() < 0.78 ? [0, 1, 2, 3] : [4, 5];
+      tidx = pool[Math.floor(boltRand() * pool.length)];
+      if (tidx === lastTowerIdx) tidx = (tidx + 1) % 4;
+    }
+    lastTowerIdx = tidx;
+    const tw = TOWER_SPIRES[tidx];
+    const [tx, ty, tz] = tw.pos;
+    const sx = tx + (boltRand() - 0.5) * tw.spread * 2.4;
+    const sy = ty + tw.cloudH;
+    const sz = tz + (boltRand() - 0.5) * tw.spread * 1.4;
+
+    let segCnt = 0;
+    const pushSeg = (ax, ay, az, bx, by, bz, w, br) => {
+      if (segCnt >= MAX_BOLT_SEGS) return;
+      const o = segCnt * 3;
+      bStartArr[o] = ax; bStartArr[o + 1] = ay; bStartArr[o + 2] = az;
+      bEndArr[o]   = bx; bEndArr[o + 1]   = by; bEndArr[o + 2]   = bz;
+      bWidthArr[segCnt] = w;
+      bBrightArr[segCnt] = br;
+      segCnt++;
+    };
+
+    const mainPts = [[sx, sy, sz], [tx, ty, tz]];
+    let jag = tw.spread * 1.15;
+    for (let lv = 0; lv < 5; lv++) {
+      const nextPts = [mainPts[0]];
+      for (let i = 0; i < mainPts.length - 1; i++) {
+        const a = mainPts[i], b = mainPts[i + 1];
+        const mx = 0.5 * (a[0] + b[0]) + (boltRand() - 0.5) * jag;
+        const my = 0.5 * (a[1] + b[1]) + (boltRand() - 0.5) * jag * 0.22;
+        const mz = 0.5 * (a[2] + b[2]) + (boltRand() - 0.5) * jag * 0.65;
+        nextPts.push([mx, my, mz], b);
+      }
+      mainPts.length = 0;
+      mainPts.push(...nextPts);
+      jag *= 0.56;
+    }
+
+    const dist = Math.hypot(tx, tz);
+    // Razor-sharp natural lightning thickness (thin plasma filament with luminous electric-blue corona!)
+    const baseW = Math.max(0.14, Math.min(0.28, dist * 0.0052));
+    for (let i = 0; i < mainPts.length - 1; i++) {
+      const a = mainPts[i], b = mainPts[i + 1];
+      const frac = i / (mainPts.length - 1);
+      pushSeg(a[0], a[1], a[2], b[0], b[1], b[2], baseW * (1.15 - 0.28 * frac), 1.0);
+    }
+
+    // 9 jagged branching side forks + secondary micro-twigs visibly fanning across the stormy sky!
+    const numBranches = 9;
+    for (let bi = 0; bi < numBranches; bi++) {
+      const startIdx = Math.floor(mainPts.length * (0.18 + (bi / numBranches) * 0.66));
+      let cur = mainPts[Math.min(mainPts.length - 3, startIdx)].slice();
+      const dirX = ((bi % 2 === 0) ? 1 : -1) * (0.55 + boltRand() * 0.85);
+      const dirZ = (boltRand() - 0.5) * 0.60;
+      const steps = 6 + Math.floor(boltRand() * 4);
+      const stepLen = (0.95 + boltRand() * 0.75) * (dist / 42.0);
+      for (let s = 0; s < steps; s++) {
+        const nx = cur[0] + (dirX + (boltRand() - 0.5) * 1.15) * stepLen;
+        const ny = cur[1] - (0.52 + boltRand() * 0.55) * stepLen;
+        const nz = cur[2] + (dirZ + (boltRand() - 0.5) * 0.55) * stepLen;
+        const taper = 1.0 - s / steps;
+        pushSeg(cur[0], cur[1], cur[2], nx, ny, nz, baseW * 0.54 * (0.30 + 0.70 * taper), 0.78 * taper);
+        // Secondary fine sub-fork off mid-branch!
+        if (s === 2 && boltRand() < 0.65) {
+          let sub = [nx, ny, nz];
+          const sDirX = -dirX * (0.45 + boltRand() * 0.5);
+          for (let ss = 0; ss < 3; ss++) {
+            const snx = sub[0] + (sDirX + (boltRand() - 0.5) * 0.9) * stepLen * 0.75;
+            const sny = sub[1] - (0.45 + boltRand() * 0.4) * stepLen * 0.75;
+            const snz = sub[2] + (boltRand() - 0.5) * 0.5 * stepLen;
+            const st = 1.0 - ss / 3;
+            pushSeg(sub[0], sub[1], sub[2], snx, sny, snz, baseW * 0.34 * st, 0.50 * st);
+            sub = [snx, sny, snz];
+          }
+        }
+        cur = [nx, ny, nz];
+      }
+    }
+
+    boltGeo.instanceCount = segCnt;
+    bStartAttr.needsUpdate = true;
+    bEndAttr.needsUpdate = true;
+    bWidthAttr.needsUpdate = true;
+    bBrightAttr.needsUpdate = true;
+
+    activeStrike = {
+      tower: tw,
+      age: 0.0,
+      dur: 0.65,
+      cloudPos: [tx * 1.04, ty + tw.cloudH * 0.54, tz * 1.04],
+      inten: 0.95 + boltRand() * 0.22,
+    };
+
+    if (onLightning) {
+      const delaySec = Math.max(0.28, Math.min(1.15, dist / 52.0));
+      onLightning(tw.pos, delaySec, activeStrike.inten);
+    }
+  }
 
   // ==========================================================================
   // PASS 2 SCENE: 3D WORLD-SPACE FLICKERING LIGHTS + WET RIPPLE FLOOR + TWILIGHT RAIN
@@ -1331,6 +1525,49 @@ export function createBluehourFX(fxConfig, {
         pushQuad(sx - tx * 0.6, sy, sz - tz * 0.6, 0, 0, 0, 0.55, 0.55, 0.58 * blink, 1.0, 1.0, 0.16, 0.14);
         pushQuad(sx + tx * 0.6, sy, sz + tz * 0.6, 0, 0, 0, 0.48, 0.48, 0.46, 1.0, 0.55, 0.90, 1.0);
       }
+
+      // Distant skyline tower-striking lightning (realistic double-flicker restrike + tower impact crown + storm-cloud sheet glow!)
+      if (duskFactor > 0.15) {
+        nextStrikeIn -= dt;
+        if (nextStrikeIn <= 0 && !activeStrike) {
+          triggerTowerLightning(-1);
+          nextStrikeIn = 5.2 + boltRand() * 5.0;
+        }
+      }
+      if (activeStrike) {
+        activeStrike.age += dt;
+        const a = activeStrike.age;
+        if (a >= activeStrike.dur) {
+          activeStrike = null;
+          boltUniforms.uFlash.value = 0.0;
+        } else {
+          let env = 0.0;
+          if (a < 0.025)      env = a / 0.025;
+          else if (a < 0.095) env = 1.0 - (a - 0.025) / 0.070 * 0.78;
+          else if (a < 0.145) env = 0.18;
+          else if (a < 0.175) env = 0.18 + ((a - 0.145) / 0.030) * 1.05;
+          else if (a < 0.295) env = 1.22 * Math.exp(-(a - 0.175) * 12.5);
+          else if (a < 0.360) env = 0.50 * Math.sin(((a - 0.295) / 0.065) * Math.PI);
+          else                env = 0.30 * Math.exp(-(a - 0.360) * 10.5);
+          const flash = Math.max(0.0, env * activeStrike.inten * duskFactor);
+          boltUniforms.uFlash.value = flash;
+
+          const [tx, ty, tz] = activeStrike.tower.pos;
+          const [cx, cy, cz] = activeStrike.cloudPos;
+          if (flash > 0.04) {
+            // Crisp natural electrical impact crown on the tower spire tip (no oversized starburst!)
+            pushQuad(tx, ty, tz, 0, 0, 0, 1.8 + 1.1 * flash, 1.8 + 1.1 * flash, Math.min(0.95, flash * 0.90), 1.0, 0.86, 0.95, 1.0);
+            pushQuad(tx, ty, tz, 0, 0, 0, 5.2 * flash, 0.85, Math.min(0.65, flash * 0.52), 2.0, 0.58, 0.84, 1.0);
+            // Broad dramatic electric blue-violet storm-cloud sheet glow illuminating the dark skyline clouds behind the tower!
+            pushQuad(cx, cy, cz, 0, 0, 0, 48.0, 28.0, Math.min(0.75, flash * 0.54), 3.0, 0.40, 0.66, 1.0);
+            pushQuad(tx, ty + 6.0, tz, 0, 0, 0, 24.0, 18.0, Math.min(0.52, flash * 0.34), 3.0, 0.46, 0.74, 1.0);
+          }
+        }
+      } else {
+        boltUniforms.uFlash.value = 0.0;
+      }
+    } else {
+      boltUniforms.uFlash.value = 0.0;
     }
 
     sparkGeo.instanceCount = wi;
@@ -1388,6 +1625,7 @@ export function createBluehourFX(fxConfig, {
     get leftFlicker() { return lastLeftFlicker; },
     setEnabled(v) { enabled = Boolean(v); root.visible = enabled; },
     setDusk(v) { duskEnabled = Boolean(v); },
+    triggerTowerLightning,
     update,
     renderPostPass,
   };

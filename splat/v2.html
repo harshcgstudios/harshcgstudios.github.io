@@ -381,8 +381,8 @@
     import { createSpatialAudio } from "./audio-engine.js?v=7.0";
     import { createBlizzardFX } from "./fx-blizzard.js?v=9.2";
     import { createBlizzardAudio } from "./audio-blizzard.js?v=9.0";
-    import { createBluehourFX } from "./fx-bluehour.js?v=3.8";
-    import { createBluehourAudio } from "./audio-bluehour.js?v=2.2";
+    import { createBluehourFX } from "./fx-bluehour.js?v=4.1";
+    import { createBluehourAudio } from "./audio-bluehour.js?v=2.3";
     import { createOrangeFX } from "./fx-orange.js?v=3.3";
     import { createOrangeAudio } from "./audio-orange.js?v=2.0";
 
@@ -538,6 +538,7 @@
             envMapUrl: new URL("v2_bluehour_env.webp", MODELS_BASE).href,
             sceneLights: lightsMap.bluehour,
             onSparkArc,
+            onLightning: (pos, delaySec, inten) => { if (aud && aud.enabled && aud.triggerThunder) aud.triggerThunder(pos, delaySec, inten); },
           });
         } else if (kind === "orange") {
           eng = createOrangeFX(fxConfig, {
