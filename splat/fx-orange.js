@@ -11,7 +11,7 @@
 //   - Overhead wire sparks with real 3D ground/crate bounce physics + glowing settled embers
 
 import * as THREE from "three";
-import { createLiveSparkingWires } from "./fx-live-wires.js?v=1";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=2";
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;

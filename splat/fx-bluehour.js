@@ -13,7 +13,7 @@
 //   - Fine diagonal 3D twilight rain streaks + wind-swaying overhead cables + bouncing wire sparks & embers
 
 import * as THREE from "three";
-import { createLiveSparkingWires } from "./fx-live-wires.js?v=1";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=2";
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -324,75 +324,13 @@ const POST_VERT = /* glsl */ `
 const POST_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D uSceneTex;
-  uniform sampler2D uDepthTex;
-  uniform mat4 uInvProj;
-  uniform mat4 uCamWorld;
-  uniform vec3 uCamPos;
-  uniform float uDusk;
-  uniform float uTime;
-
-  // Clean, noise-free localized illumination from ONLY the 2 rotating golden dock arm lamps
-  // and 4 flickering viaduct floodlight floor pools (ZERO coarse full-screen speckle noise!)
-  uniform vec4 uLightPosR[8];
-  uniform vec4 uLightColI[8];
-
   varying vec2 vUv;
 
-  const float PI = 3.14159265359;
-  const float MAX_DEPTH = 128.0;
-
-  float sampleOriginDepth(vec3 dirFromOrigin) {
-    vec3 d = normalize(dirFromOrigin);
-    float az = atan(d.x, -d.z);
-    float el = asin(clamp(d.y, -1.0, 1.0));
-    vec2 uv = vec2(az / (2.0 * PI) + 0.5, clamp(0.5 - el / PI, 0.004, 0.996));
-    vec4 rg = texture2D(uDepthTex, uv);
-    return (rg.r + rg.g / 255.0) * MAX_DEPTH;
-  }
-
-  bool reconstructWorldPos(vec3 rayO, vec3 rayD, out vec3 wPos, out float distOrigin) {
-    float t = sampleOriginDepth(rayD);
-    for (int i = 0; i < 3; i++) {
-      vec3 p = rayO + rayD * t;
-      float pLen = length(p);
-      float dMap = sampleOriginDepth(p / max(pLen, 0.001));
-      t = max(0.3, t + (dMap - pLen) * 0.85);
-    }
-    wPos = rayO + rayD * t;
-    distOrigin = length(wPos);
-    return distOrigin < 34.0;
-  }
-
   void main() {
+    // 100% pixel-exact linear -> sRGB passthrough (ZERO depth-reconstructed light splotchiness!)
+    // All real-time rain, wet puddle reflections, volumetric floodlights, rotating golden dock lamps
+    // & hovering searchlight spinners composite cleanly on top with 100% razor-sharp splat detail!
     vec3 col = pow(max(texture2D(uSceneTex, vUv).rgb, vec3(0.0)), vec3(1.0 / 2.2));
-    if (uDusk > 0.005) {
-      vec4 ndc = vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
-      vec4 viewP = uInvProj * ndc;
-      vec3 viewDir = normalize(viewP.xyz / viewP.w);
-      vec3 rayD = normalize((uCamWorld * vec4(viewDir, 0.0)).xyz);
-
-      vec3 wPos;
-      float dOrig;
-      if (reconstructWorldPos(uCamPos, rayD, wPos, dOrig)) {
-        // Ultra-smooth positive-only localized light pools (dock golden work lamps + viaduct floodlight targets)
-        // Smooth cubic falloff & low albedo-modulated gain keeps every 3DGS surface 100% clean & noise-free!
-        vec3 addLight = vec3(0.0);
-        float surfLum = clamp(dot(col, vec3(0.35, 0.40, 0.45)), 0.04, 0.65);
-        for (int i = 0; i < 6; i++) {
-          vec3 lPos = uLightPosR[i].xyz;
-          float rad = uLightPosR[i].w;
-          float inten = uLightColI[i].w;
-          if (rad <= 0.1 || inten <= 0.002) continue;
-          float d = length(lPos - wPos);
-          if (d < rad) {
-            float s = 1.0 - d / rad;
-            float att = s * s * s;
-            addLight += uLightColI[i].rgb * (att * inten * (0.28 + 0.85 * surfLum));
-          }
-        }
-        col += addLight * uDusk;
-      }
-    }
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
@@ -867,25 +805,131 @@ export function createBluehourFX(fxConfig, {
     };
   });
 
-  // 3. THREE Hovering / Patrolling Blade Runner Police Spinners with Sweeping Volumetric Searchlights!
+  // 3. THREE Detailed Multi-Part Blade Runner Police Spinner / Patrol Craft with Sweeping Searchlights!
   const spinnerCraftSpec = [
-    // Hero Spinner 1: Hovering in the stormy sky above the viaduct (+38..+52 deg) just like the Blade Runner ref!
-    { id: "spinner_viad_1", azCenter: 0.74, azAmp: 0.16, azFreq: 0.085, dist: 34.0, alt: 14.5, altAmp: 0.85, scale: 1.05, beamLen: 26.0, beamRad: 3.8, sweepAmp: 0.30, sweepFreq: 0.42, phase: 0.4 },
-    // Hero Spinner 2: Distant wingman hovering nearby (+56..+68 deg) sweeping its beam through the mist!
-    { id: "spinner_viad_2", azCenter: 1.04, azAmp: 0.14, azFreq: 0.072, dist: 45.0, alt: 16.2, altAmp: 0.95, scale: 0.95, beamLen: 28.0, beamRad: 4.0, sweepAmp: 0.28, sweepFreq: 0.36, phase: 2.3 },
-    // Hero Spinner 3: Cruising slowly across the central dock skyline (-20..+18 deg) right in the default 0-deg view!
-    { id: "spinner_front",  azCenter: -0.04, azAmp: 0.30, azFreq: 0.068, dist: 42.0, alt: 15.8, altAmp: 0.90, scale: 1.00, beamLen: 27.0, beamRad: 3.8, sweepAmp: 0.34, sweepFreq: 0.46, phase: 4.1 },
+    { id: "spinner_viad_1", azCenter: 0.74, azAmp: 0.16, azFreq: 0.085, dist: 33.0, alt: 14.2, altAmp: 0.85, scale: 1.15, beamLen: 26.0, beamRad: 3.8, sweepAmp: 0.30, sweepFreq: 0.42, phase: 0.4 },
+    { id: "spinner_viad_2", azCenter: 1.04, azAmp: 0.14, azFreq: 0.072, dist: 44.0, alt: 16.0, altAmp: 0.95, scale: 1.05, beamLen: 28.0, beamRad: 4.0, sweepAmp: 0.28, sweepFreq: 0.36, phase: 2.3 },
+    { id: "spinner_front",  azCenter: -0.04, azAmp: 0.30, azFreq: 0.068, dist: 40.0, alt: 15.5, altAmp: 0.90, scale: 1.12, beamLen: 27.0, beamRad: 3.8, sweepAmp: 0.34, sweepFreq: 0.46, phase: 4.1 },
   ];
-  const hullGeo = new THREE.BoxGeometry(2.35, 0.28, 0.95);
-  const hullMat = new THREE.MeshBasicMaterial({ color: 0x0b121d, depthTest: true, depthWrite: true });
+
+  // Rim-lit metallic cyberpunk gunmetal hull shader (reads crisp angular contours against stormy twilight sky!)
+  const hullUniforms = { uLinearOut: { value: 1.0 } };
+  const makeCraftMat = (baseRGB, rimRGB) => new THREE.ShaderMaterial({
+    uniforms: {
+      uLinearOut: hullUniforms.uLinearOut,
+      uBase: { value: new THREE.Color(...baseRGB) },
+      uRim:  { value: new THREE.Color(...rimRGB) },
+    },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      precision mediump float;
+      uniform float uLinearOut; uniform vec3 uBase; uniform vec3 uRim;
+      varying vec3 vN; varying vec3 vW;
+      void main() {
+        vec3 N = normalize(vN);
+        vec3 V = normalize(cameraPosition - vW);
+        float topLight = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+        float rim = pow(1.0 - max(0.0, dot(N, V)), 2.2);
+        vec3 c = uBase * (0.45 + 0.55 * topLight) + uRim * rim * 0.65;
+        if (uLinearOut > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.2));
+        gl_FragColor = vec4(c, 1.0);
+      }
+    `,
+    depthTest: true, depthWrite: true,
+  });
+
+  const matChassis  = makeCraftMat([0.07, 0.10, 0.16], [0.36, 0.54, 0.78]);
+  const matPod      = makeCraftMat([0.05, 0.07, 0.12], [0.28, 0.42, 0.64]);
+  const matCanopy   = makeCraftMat([0.10, 0.32, 0.44], [0.34, 0.88, 1.0]);
+  const matThruster = new THREE.MeshBasicMaterial({ color: 0x6ce8ff, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.90 });
+  const matTail     = new THREE.MeshBasicMaterial({ color: 0xff2820, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.92 });
+
+  const buildSpinnerModel = () => {
+    const m = new THREE.Group();
+    // 1. Sleek tapered stealth fuselage spine (wide midbody tapering to angular nose & tail)
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 2.8, 6), matChassis);
+    body.rotation.z = Math.PI / 2;
+    body.scale.set(1.0, 0.36, 1.15);
+    m.add(body);
+
+    // 2. Angular forward prow nose cone + recessed intake chin
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.50, 1.35, 5), matChassis);
+    nose.rotation.z = -Math.PI / 2;
+    nose.scale.set(1.0, 0.40, 1.05);
+    nose.position.set(1.92, -0.02, 0.0);
+    m.add(nose);
+
+    // 3. Tinted cyan-glowing forward bubble cockpit canopy
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), matCanopy);
+    canopy.scale.set(1.45, 0.42, 0.78);
+    canopy.position.set(0.58, 0.20, 0.0);
+    m.add(canopy);
+
+    // 4. Swept gull-wing spar + twin outboard VTOL hover thruster nacelles (left & right!)
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.10, 3.65), matPod);
+    wing.position.set(-0.22, 0.02, 0.0);
+    m.add(wing);
+
+    for (const side of [-1, 1]) {
+      // Heavy armored VTOL thruster pod
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 1.95, 8), matPod);
+      pod.rotation.z = Math.PI / 2;
+      pod.scale.set(1.0, 0.72, 1.0);
+      pod.position.set(-0.28, -0.04, side * 1.78);
+      m.add(pod);
+
+      // Angled twin vertical tail stabilizer fins on each pod
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.56, 0.07), matChassis);
+      fin.position.set(-0.92, 0.24, side * 1.88);
+      fin.rotation.x = side * 0.32;
+      m.add(fin);
+
+      // Forward split canard winglets
+      const canard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.85), matPod);
+      canard.position.set(1.32, -0.06, side * 0.88);
+      canard.rotation.y = side * -0.35;
+      m.add(canard);
+
+      // Glowing cyan downward VTOL hover ring under each pod!
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.08, 10), matThruster);
+      ring.position.set(-0.22, -0.22, side * 1.78);
+      m.add(ring);
+
+      // Glowing crimson rear thruster slit at back of each pod!
+      const exhaust = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.34), matTail);
+      exhaust.position.set(-1.28, -0.02, side * 1.78);
+      m.add(exhaust);
+    }
+
+    // 5. Underslung searchlight gimbal turret + dorsal sensor mast
+    const turret = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), matPod);
+    turret.position.set(0.45, -0.24, 0.0);
+    m.add(turret);
+
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.65, 6), matPod);
+    mast.position.set(-0.85, 0.42, 0.0);
+    mast.rotation.z = 0.25;
+    m.add(mast);
+
+    m.traverse((obj) => { if (obj.isMesh) { obj.renderOrder = 9; obj.frustumCulled = false; } });
+    return m;
+  };
+
   const heroSpinners = spinnerCraftSpec.map((sp) => {
     const grp = new THREE.Group();
-    const hull = new THREE.Mesh(hullGeo, hullMat);
-    hull.scale.setScalar(sp.scale);
-    hull.renderOrder = 9;
-    grp.add(hull);
+    const craft = buildSpinnerModel();
+    craft.scale.setScalar(sp.scale);
+    grp.add(craft);
     const beam = makeVolCone(sp.beamRad, sp.beamLen, [0.80, 0.92, 1.0], 10);
-    beam.mesh.position.set(0, -0.15, 0);
+    beam.mesh.position.set(0.45 * sp.scale, -0.26 * sp.scale, 0);
     grp.add(beam.mesh);
     root.add(grp);
     return { sp, grp, beam };
@@ -1252,6 +1296,7 @@ export function createBluehourFX(fxConfig, {
     }
 
     // Update the 3 hovering Blade Runner police spinners & their sweeping volumetric searchlight cones!
+    hullUniforms.uLinearOut.value = linFlag;
     for (const hs of heroSpinners) {
       const sp = hs.sp;
       const az = sp.azCenter + Math.sin(simTime * sp.azFreq + sp.phase) * sp.azAmp;

@@ -19,6 +19,7 @@
 //   - 4,200 multi-layer swirling 3D blizzard snowflakes catching real 3D pink/amber/cyan light (renderOrder 8)
 
 import * as THREE from "three";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=2";
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -1098,6 +1099,14 @@ export function createBlizzardFX(fxConfig, {
     root.add(cableMesh);
   }
 
+  // Same 4 hanging cut cables swaying cleanly in the Arctic gale (frosted, ZERO sparks!)
+  const liveWires = createLiveSparkingWires(fxConfig, {
+    isMobile, depthBuffer, floorY,
+    baseCol: [0.05, 0.07, 0.11], rimCol: [0.46, 0.58, 0.72],
+    windDir: [0.86, 0.51], sparksEnabled: false,
+  });
+  root.add(liveWires.group);
+
   // --- PASS 1C: OVERHEAD WIRE SPARKS WITH REAL 3D DEPTH-MAP & GROUND BOUNCE PHYSICS (renderOrder 12) ---
   const dView = depthBuffer ? new DataView(depthBuffer) : null;
   const dW = dView ? dView.getUint16(0, true) : 0;
@@ -1390,6 +1399,7 @@ export function createBlizzardFX(fxConfig, {
     if (enabled) {
       updatePlumes(steamInstances, steamLayer, false);
       updatePlumes(chimneyInstances, chimneyLayer, true);
+      liveWires.update(dt, simTime, camera, { linearOut: linFlag });
       if (flareMesh && flaresCfg.length > 0) {
         const cx = camWorldPos.x, cy = camWorldPos.y, cz = camWorldPos.z;
         for (let i = 0; i < flaresCfg.length; i++) {

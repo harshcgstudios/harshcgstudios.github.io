@@ -14,7 +14,7 @@
 
 import * as THREE from "three";
 import { createWeatherFX } from "./fx-weather.js?v=3.0";
-import { createLiveSparkingWires } from "./fx-live-wires.js?v=1";
+import { createLiveSparkingWires } from "./fx-live-wires.js?v=2";
 
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -473,6 +473,72 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
   const chimneyLayer = createPlumeLayerMesh(Math.max(1, chimneyInstances.length), basePlane, chimneyUniforms, 6);
   root.add(chimneyLayer.mesh);
 
+  // --- 1C. Consistent Swaying Overhead Viaduct & Signboard Cables (matching Mars, Dusk & Blizzard!) ---
+  const cablesCfg = Array.isArray(fxConfig?.cables) ? fxConfig.cables : [];
+  const cableUniforms = { uTime: { value: 0 }, uLinearOut: { value: 0.0 }, uRain: { value: 0.0 } };
+  if (cablesCfg.length > 0) {
+    const segs = 12;
+    const positions = [], uvs = [], paramsA = [], paramsB = [], indices = [];
+    let vBase = 0;
+    for (let ci = 0; ci < cablesCfg.length; ci++) {
+      const c = cablesCfg[ci];
+      const [ax, ay, az] = c.a, [bx, by, bz] = c.b;
+      const dx = bx - ax, dy = by - ay, dz = bz - az;
+      const hl = Math.hypot(dx, dz) + 1e-4;
+      const sx = -dz / hl, sz = dx / hl;
+      const r = (c.radius || 0.03) * 1.1;
+      const sag = c.sag || 1.2, sway = (c.sway || 0.32) * 1.05, ph = hash1(ci * 23.7) * 6.283;
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const px = ax + dx * t, py = ay + dy * t - 4.0 * sag * t * (1.0 - t), pz = az + dz * t;
+        for (const side of [-1, 1]) {
+          positions.push(px, py + side * r, pz);
+          uvs.push(t, side * 0.5 + 0.5);
+          paramsA.push(sx * sway, sz * sway, c.dangle ? t * t : Math.sin(t * Math.PI));
+          paramsB.push(ph, 1.45 + 0.5 * hash1(ci * 13.1), side);
+        }
+      }
+      for (let s = 0; s < segs; s++) {
+        const i0 = vBase + s * 2;
+        indices.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2);
+      }
+      vBase += (segs + 1) * 2;
+    }
+    const cGeo = new THREE.BufferGeometry();
+    cGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    cGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    cGeo.setAttribute("aSway", new THREE.Float32BufferAttribute(paramsA, 3));
+    cGeo.setAttribute("aPhase", new THREE.Float32BufferAttribute(paramsB, 3));
+    cGeo.setIndex(indices);
+    const cableMesh = new THREE.Mesh(cGeo, new THREE.ShaderMaterial({
+      uniforms: cableUniforms,
+      vertexShader: `
+        attribute vec3 aSway; attribute vec3 aPhase; uniform float uTime; varying float vTop;
+        void main() {
+          float g = sin(uTime * aPhase.y + aPhase.x) + 0.35 * sin(uTime * 2.4 + aPhase.x * 1.7);
+          vec3 p = position;
+          p.x += aSway.x * aSway.z * g; p.z += aSway.y * aSway.z * g;
+          vTop = step(0.0, aPhase.z);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision mediump float; uniform float uLinearOut; uniform float uRain; varying float vTop;
+        void main() {
+          vec3 dryCol = mix(vec3(0.05, 0.055, 0.06), vec3(0.24, 0.25, 0.24), vTop * 0.45);
+          vec3 wetCol = mix(vec3(0.03, 0.04, 0.055), vec3(0.22, 0.28, 0.36), vTop * 0.60);
+          vec3 c = mix(dryCol, wetCol, uRain);
+          if (uLinearOut > 0.5) c = pow(c, vec3(2.2));
+          gl_FragColor = vec4(c, 0.95);
+        }
+      `,
+      transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    cableMesh.renderOrder = 9;
+    cableMesh.frustumCulled = false;
+    root.add(cableMesh);
+  }
+
   // --- 2. Wire Sparks + Electrical Arcs + 3D Depth-Map & Ground Collision Physics ---
   const dView = depthBuffer ? new DataView(depthBuffer) : null;
   const dW = dView ? dView.getUint16(0, true) : 0;
@@ -654,6 +720,9 @@ export function createCyberDockFX(fxConfig, { isMobile = false, depthBuffer = nu
     chimneyUniforms.uLinearOut.value = isLinearPass;
     chimneyUniforms.uRedFlicker.value = heroRedFlick;
     glowUniforms.uLinearOut.value = isLinearPass;
+    cableUniforms.uTime.value = t;
+    cableUniforms.uLinearOut.value = isLinearPass;
+    cableUniforms.uRain.value = rainFactor;
 
     if (camera) camera.getWorldPosition(camWorldPos);
     const cx = camWorldPos.x, cy = camWorldPos.y, cz = camWorldPos.z;

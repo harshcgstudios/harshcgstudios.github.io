@@ -1,7 +1,8 @@
-// Animated Hanging Live-Sparking Viaduct Wires v1.0
-// Real 3D wind-whipped dangling broken power cables anchored directly to overhead viaduct rails,
-// with high-voltage electrical arc flashes and 3D gravity/depth-bouncing sparks spitting right
-// out of each cable's exact moving frayed tip!
+// Animated Hanging Live-Sparking Cut Viaduct Wires v2.0
+// Bold 3D wind-whipped broken industrial power cables anchored directly to overhead viaduct rails
+// & under the pink signboard, with incandescent frayed copper tips, high-voltage electrical arc
+// bursts, and continuous gravity/depth-bouncing spark fountains spitting straight from each
+// cable's exact moving cut tip! (Set sparksEnabled:false on Blizzard for spark-free frosted cables.)
 
 import * as THREE from "three";
 
@@ -26,16 +27,17 @@ const WIRE_FRAG = /* glsl */ `
   uniform float uLinearOut;
   uniform vec3 uBaseCol;
   uniform vec3 uRimCol;
+  uniform float uTipGlow;
   varying float vSide;
   varying vec2 vUv;
   void main() {
-    // Cylindrical cross-section shading + tiny hot copper glow right at the frayed tip (vUv.x -> 1.0)
-    float cyl = 1.0 - abs(vSide);
-    vec3 c = mix(uBaseCol, uRimCol, smoothstep(0.25, 0.92, vSide * 0.5 + 0.5) * 0.55);
-    float tipHot = smoothstep(0.91, 1.0, vUv.x);
-    c += vec3(1.0, 0.52, 0.16) * tipHot * 0.65;
+    // Crisp dark braided power-cable silhouette with metallic sheen + hot exposed copper tip
+    float edge = 1.0 - abs(vSide);
+    vec3 c = mix(uBaseCol, uRimCol, smoothstep(0.15, 0.90, vSide * 0.5 + 0.5) * 0.68);
+    float tipHot = smoothstep(0.89, 1.0, vUv.x) * uTipGlow;
+    c += vec3(1.0, 0.56, 0.14) * tipHot * 1.15;
     if (uLinearOut > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.2));
-    gl_FragColor = vec4(c, 0.96 * smoothstep(0.0, 0.2, cyl + 0.35));
+    gl_FragColor = vec4(c, 0.98 * smoothstep(0.0, 0.25, edge + 0.35));
   }
 `;
 
@@ -82,13 +84,13 @@ const SPARK_FRAG = /* glsl */ `
     vec2 p = vUv * 2.0 - 1.0;
     float intensity;
     if (vMode < 0.5) {
-      float core = exp(-p.x * p.x * 14.0) * smoothstep(1.0, 0.06, abs(p.y));
-      float halo = exp(-p.x * p.x * 3.4 - p.y * p.y * 1.9) * 0.44;
+      float core = exp(-p.x * p.x * 13.0) * smoothstep(1.0, 0.05, abs(p.y));
+      float halo = exp(-p.x * p.x * 3.0 - p.y * p.y * 1.8) * 0.48;
       intensity = (core + halo) * vAlpha;
     } else {
       float r2 = dot(p, p);
       if (r2 > 1.0) discard;
-      intensity = (exp(-r2 * 10.0) * 1.15 + exp(-r2 * 2.8) * 0.42) * vAlpha;
+      intensity = (exp(-r2 * 9.0) * 1.25 + exp(-r2 * 2.5) * 0.48) * vAlpha;
     }
     vec3 col = vColor * intensity;
     if (uLinearOut > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
@@ -100,9 +102,10 @@ export function createLiveSparkingWires(fxConfig, {
   isMobile = false,
   depthBuffer = null,
   floorY = -2.736,
-  baseCol = [0.05, 0.055, 0.065],
-  rimCol = [0.24, 0.28, 0.34],
+  baseCol = [0.04, 0.045, 0.055],
+  rimCol = [0.34, 0.40, 0.48],
   windDir = [0.85, 0.52],
+  sparksEnabled = true,
   onSparkArc = null,
 } = {}) {
   const wiresCfg = Array.isArray(fxConfig?.live_wires) ? fxConfig.live_wires : [];
@@ -111,7 +114,6 @@ export function createLiveSparkingWires(fxConfig, {
     return { group, update() {}, getBestArc() { return null; } };
   }
 
-  // Depth buffer lookup for 3D crate/floor spark collisions
   const dView = depthBuffer ? new DataView(depthBuffer) : null;
   const dW = dView ? dView.getUint16(0, true) : 0;
   const dH = dView ? dView.getUint16(2, true) : 0;
@@ -127,8 +129,8 @@ export function createLiveSparkingWires(fxConfig, {
     return dGrid[gy * dW + gx];
   };
 
-  // Multi-segment dynamic ribbon geometry for all hanging cables
-  const SEGS = 16;
+  // Multi-segment dynamic ribbon geometry for all hanging cut cables
+  const SEGS = 18;
   const vertsPerWire = (SEGS + 1) * 2;
   const totalVerts = wiresCfg.length * vertsPerWire;
   const posArr = new Float32Array(totalVerts * 3);
@@ -141,7 +143,7 @@ export function createLiveSparkingWires(fxConfig, {
     for (let s = 0; s <= SEGS; s++) {
       const t = s / SEGS;
       const i0 = vBase + s * 2;
-      uvArr[i0 * 2] = t;     uvArr[i0 * 2 + 1] = 0.0; sideArr[i0] = -1.0;
+      uvArr[i0 * 2] = t;       uvArr[i0 * 2 + 1] = 0.0; sideArr[i0] = -1.0;
       uvArr[(i0 + 1) * 2] = t; uvArr[(i0 + 1) * 2 + 1] = 1.0; sideArr[i0 + 1] = 1.0;
     }
     for (let s = 0; s < SEGS; s++) {
@@ -161,6 +163,7 @@ export function createLiveSparkingWires(fxConfig, {
     uLinearOut: { value: 0.0 },
     uBaseCol: { value: new THREE.Color(...baseCol) },
     uRimCol: { value: new THREE.Color(...rimCol) },
+    uTipGlow: { value: sparksEnabled ? 1.0 : 0.0 },
   };
   const wireMesh = new THREE.Mesh(wireGeo, new THREE.ShaderMaterial({
     vertexShader: WIRE_VERT,
@@ -175,8 +178,7 @@ export function createLiveSparkingWires(fxConfig, {
   wireMesh.frustumCulled = false;
   group.add(wireMesh);
 
-  // Per-wire pendulum + continuous frayed-tip spark simulation
-  const sparksPerWire = isMobile ? 34 : 52;
+  const sparksPerWire = isMobile ? 42 : 68;
   const wires = wiresCfg.map((cfg, idx) => {
     const wLen = Math.hypot(windDir[0], windDir[1]) || 1.0;
     const wx = windDir[0] / wLen, wz = windDir[1] / wLen;
@@ -184,25 +186,25 @@ export function createLiveSparkingWires(fxConfig, {
       cfg,
       idx,
       anchor: cfg.anchor,
-      len: cfg.length || 1.85,
-      radius: cfg.radius || 0.036,
-      sway: cfg.sway || 0.46,
-      freq: cfg.freq || (1.55 + 0.35 * hash1(idx * 17.3 + 1.1)),
+      len: cfg.length || 2.35,
+      radius: cfg.radius || 0.072,
+      sway: cfg.sway || 0.62,
+      freq: cfg.freq || (1.50 + 0.35 * hash1(idx * 17.3 + 1.1)),
       phase: hash1(idx * 29.7 + 4.2) * Math.PI * 2,
-      rate: cfg.rate || 1.35,
+      rate: cfg.rate || 1.50,
       wx, wz,
       px: -wz, pz: wx,
-      tipX: cfg.anchor[0], tipY: cfg.anchor[1] - (cfg.length || 1.85), tipZ: cfg.anchor[2],
+      tipX: cfg.anchor[0], tipY: cfg.anchor[1] - (cfg.length || 2.35), tipZ: cfg.anchor[2],
       tipVx: 0, tipVy: 0, tipVz: 0,
       kickX: 0, kickZ: 0,
-      arcAge: 99, arcDur: 0.16,
-      nextBurstIn: 0.35 + idx * 0.55,
+      arcAge: 99, arcDur: 0.18,
+      nextBurstIn: 0.15 + idx * 0.35,
       trickleAcc: 0,
       doublePop: false,
       rngState: (idx + 7) * 524287,
       sparks: Array.from({ length: sparksPerWire }, () => ({
         active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
-        age: 0, life: 1.0, width: 0.032, bounces: 0, hitFlash: 0, hitX: 0, hitY: 0, hitZ: 0,
+        age: 0, life: 1.0, width: 0.038, bounces: 0, hitFlash: 0, hitX: 0, hitY: 0, hitZ: 0,
       })),
     };
   });
@@ -217,20 +219,19 @@ export function createLiveSparkingWires(fxConfig, {
       const sp = w.sparks[i];
       if (sp.active && sp.age < sp.life * 0.72) continue;
       const th = nextRand(w) * Math.PI * 2;
-      const el = (nextRand(w) - 0.52) * Math.PI * 0.72;
-      const spd = bigBurst ? (2.2 + nextRand(w) * 4.8) : (1.1 + nextRand(w) * 2.5);
+      const el = (nextRand(w) - 0.56) * Math.PI * 0.78;
+      const spd = bigBurst ? (2.6 + nextRand(w) * 5.2) : (1.4 + nextRand(w) * 3.0);
       const ce = Math.cos(el);
       sp.active = true;
-      sp.x = w.tipX + (nextRand(w) - 0.5) * 0.07;
-      sp.y = w.tipY + (nextRand(w) - 0.5) * 0.07;
-      sp.z = w.tipZ + (nextRand(w) - 0.5) * 0.07;
-      // Inherit instantaneous swinging wire velocity so sparks whip tangentially off the moving tip!
-      sp.vx = Math.cos(th) * ce * spd + w.tipVx * 0.65 + w.wx * 0.45;
-      sp.vy = Math.sin(el) * spd + w.tipVy * 0.45 - 0.35;
-      sp.vz = Math.sin(th) * ce * spd + w.tipVz * 0.65 + w.wz * 0.45;
+      sp.x = w.tipX + (nextRand(w) - 0.5) * 0.08;
+      sp.y = w.tipY + (nextRand(w) - 0.5) * 0.08;
+      sp.z = w.tipZ + (nextRand(w) - 0.5) * 0.08;
+      sp.vx = Math.cos(th) * ce * spd + w.tipVx * 0.72 + w.wx * 0.50;
+      sp.vy = Math.sin(el) * spd + w.tipVy * 0.45 - 0.45;
+      sp.vz = Math.sin(th) * ce * spd + w.tipVz * 0.72 + w.wz * 0.50;
       sp.age = 0;
-      sp.life = bigBurst ? (1.45 + nextRand(w) * 1.15) : (0.75 + nextRand(w) * 0.75);
-      sp.width = bigBurst ? (0.028 + nextRand(w) * 0.024) : (0.020 + nextRand(w) * 0.016);
+      sp.life = bigBurst ? (1.60 + nextRand(w) * 1.25) : (0.85 + nextRand(w) * 0.80);
+      sp.width = bigBurst ? (0.036 + nextRand(w) * 0.028) : (0.026 + nextRand(w) * 0.020);
       sp.bounces = 0;
       sp.hitFlash = 0;
       return true;
@@ -240,18 +241,16 @@ export function createLiveSparkingWires(fxConfig, {
 
   function triggerArcBurst(w) {
     w.arcAge = 0;
-    w.arcDur = 0.14 + nextRand(w) * 0.12;
-    // Brief electromagnetic recoil kick on the swaying broken tip!
-    w.kickX += (nextRand(w) - 0.5) * 0.22;
-    w.kickZ += (nextRand(w) - 0.5) * 0.22;
-    const count = Math.floor((0.48 + 0.36 * nextRand(w)) * w.sparks.length);
+    w.arcDur = 0.16 + nextRand(w) * 0.14;
+    w.kickX += (nextRand(w) - 0.5) * 0.30;
+    w.kickZ += (nextRand(w) - 0.5) * 0.30;
+    const count = Math.floor((0.52 + 0.35 * nextRand(w)) * w.sparks.length);
     for (let k = 0; k < count; k++) spawnSpark(w, true);
-    if (onSparkArc) onSparkArc([w.tipX, w.tipY, w.tipZ], 1.1);
+    if (onSparkArc) onSparkArc([w.tipX, w.tipY, w.tipZ], 1.15);
   }
 
-  // Additive instanced spark & arc-glow layer
   const sparkPlane = new THREE.PlaneGeometry(2, 2);
-  const maxQuads = wires.length * (sparksPerWire * 2 + 4);
+  const maxQuads = sparksEnabled ? wires.length * (sparksPerWire * 2 + 5) : 1;
   const sPosArr = new Float32Array(maxQuads * 3);
   const sDirArr = new Float32Array(maxQuads * 3);
   const sSzArr  = new Float32Array(maxQuads * 4);
@@ -283,6 +282,7 @@ export function createLiveSparkingWires(fxConfig, {
   }));
   sparkMesh.renderOrder = 13;
   sparkMesh.frustumCulled = false;
+  sparkMesh.visible = sparksEnabled;
   group.add(sparkMesh);
 
   const camPos = new THREE.Vector3();
@@ -304,36 +304,33 @@ export function createLiveSparkingWires(fxConfig, {
       qi++;
     };
 
-    const dragAir = Math.exp(-0.55 * dt);
-    const dragGround = Math.exp(-3.8 * dt);
+    const dragAir = Math.exp(-0.54 * dt);
+    const dragGround = Math.exp(-3.6 * dt);
     bestArc = null;
 
     for (let wi = 0; wi < wires.length; wi++) {
       const w = wires[wi];
       const [ax, ay, az] = w.anchor;
 
-      // Damped electromagnetic kick recoil
-      const kickDecay = Math.exp(-5.5 * dt);
+      const kickDecay = Math.exp(-5.0 * dt);
       w.kickX *= kickDecay;
       w.kickZ *= kickDecay;
 
-      // Compound pendulum + wind-whip motion along cable length
-      const gWind = 0.25 + Math.sin(t * w.freq + w.phase) + 0.38 * Math.sin(t * w.freq * 2.17 + w.phase * 1.7);
-      const gPerp = 0.55 * Math.cos(t * w.freq * 0.78 + w.phase * 1.3) + 0.22 * Math.sin(t * w.freq * 1.9 + w.phase);
+      // Prominent natural wind-blown pendulum swing + S-curve whip traveling down to the cut tip
+      const gWind = 0.30 + Math.sin(t * w.freq + w.phase) + 0.42 * Math.sin(t * w.freq * 2.13 + w.phase * 1.7);
+      const gPerp = 0.62 * Math.cos(t * w.freq * 0.76 + w.phase * 1.3) + 0.25 * Math.sin(t * w.freq * 1.9 + w.phase);
 
       const oldTipX = w.tipX, oldTipY = w.tipY, oldTipZ = w.tipZ;
       const vBase = wi * vertsPerWire;
 
       for (let s = 0; s <= SEGS; s++) {
         const u = s / SEGS;
-        // Stiff near the clamped rail, whipping freely toward the broken tip (u^1.65)
-        const flex = Math.pow(u, 1.65);
-        const whip = Math.sin(u * Math.PI * 1.35 - t * w.freq * 1.4 + w.phase) * 0.10 * u * u;
+        const flex = Math.pow(u, 1.55);
+        const whip = Math.sin(u * Math.PI * 1.45 - t * w.freq * 1.6 + w.phase) * 0.14 * u * u;
         const offX = (w.wx * gWind + w.px * gPerp) * w.sway * flex + w.px * whip + w.kickX * flex;
         const offZ = (w.wz * gWind + w.pz * gPerp) * w.sway * flex + w.pz * whip + w.kickZ * flex;
         const horizMag = Math.hypot(offX, offZ);
-        // Subtle arc-length lift as wire swings outward
-        const lift = Math.min(w.len * 0.22, (horizMag * horizMag) / (2.0 * w.len));
+        const lift = Math.min(w.len * 0.24, (horizMag * horizMag) / (2.0 * w.len));
         const cx = ax + offX;
         const cy = ay - w.len * u + lift;
         const cz = az + offZ;
@@ -345,54 +342,54 @@ export function createLiveSparkingWires(fxConfig, {
           w.tipVz = (cz - oldTipZ) / dt;
         }
 
-        // Camera-facing ribbon width perpendicular to vertical wire axis
         let vx = camPos.x - cx, vz = camPos.z - cz;
         const vl = Math.hypot(vx, vz) || 1.0;
         vx /= vl; vz /= vl;
         const rx = vz, rz = -vx;
-        const rad = w.radius * (1.0 - 0.18 * u);
+        const rad = w.radius * (1.0 - 0.16 * u);
 
         const i0 = (vBase + s * 2) * 3;
         posArr[i0]     = cx - rx * rad; posArr[i0 + 1] = cy; posArr[i0 + 2] = cz - rz * rad;
         posArr[i0 + 3] = cx + rx * rad; posArr[i0 + 4] = cy; posArr[i0 + 5] = cz + rz * rad;
       }
 
-      // Continuous live sizzling micro-sparks from the frayed tip + periodic big electrical short bursts!
-      w.trickleAcc += dt * (4.2 * w.rate);
+      if (!sparksEnabled) continue;
+
+      // Continuous sizzling spark stream + frequent dramatic high-voltage bursts right from the swaying cut end!
+      w.trickleAcc += dt * (9.5 * w.rate);
       while (w.trickleAcc >= 1.0) {
         w.trickleAcc -= 1.0;
-        if (nextRand(w) < 0.72) spawnSpark(w, false);
+        if (nextRand(w) < 0.82) spawnSpark(w, false);
       }
 
       w.arcAge += dt;
       w.nextBurstIn -= dt;
       if (w.nextBurstIn <= 0) {
         triggerArcBurst(w);
-        if (!w.doublePop && nextRand(w) < 0.45) {
+        if (!w.doublePop && nextRand(w) < 0.48) {
           w.doublePop = true;
-          w.nextBurstIn = 0.15 + nextRand(w) * 0.22;
+          w.nextBurstIn = 0.14 + nextRand(w) * 0.20;
         } else {
           w.doublePop = false;
-          w.nextBurstIn = (1.6 + nextRand(w) * 2.8) / w.rate;
+          w.nextBurstIn = (0.95 + nextRand(w) * 1.45) / w.rate;
         }
       }
 
-      // Constant subtle hot buzzing tip spark + bright blue-white high-voltage arc pop!
-      const buzz = 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(t * 43.0 + wi * 7.3), 2.0);
-      pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 0.13, 0.13, 0.52 * buzz, 1.0, 1.0, 0.76, 0.36);
+      // Constant glowing live incandescent copper cut-tip + erratic electric crackle core
+      const buzz = 0.50 + 0.50 * Math.pow(0.5 + 0.5 * Math.sin(t * 47.0 + wi * 7.3), 2.0);
+      pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 0.24, 0.24, 0.78 * buzz, 1.0, 1.0, 0.80, 0.36);
 
       if (w.arcAge < w.arcDur) {
         const af = Math.sin((w.arcAge / w.arcDur) * Math.PI);
-        const jit = 0.72 + 0.28 * Math.abs(Math.sin(t * 155.0 + wi * 9.1));
+        const jit = 0.74 + 0.26 * Math.abs(Math.sin(t * 165.0 + wi * 9.1));
         const inten = af * jit;
-        pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 0.42, 0.42, Math.min(1.0, inten * 0.96), 1.0, 0.86, 0.96, 1.0);
-        pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 1.65, 1.65, Math.min(0.55, inten * 0.34), 1.0, 0.35, 0.78, 1.0);
+        pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 0.58, 0.58, Math.min(1.0, inten * 0.98), 1.0, 0.90, 0.97, 1.0);
+        pushQ(w.tipX, w.tipY, w.tipZ, 0, 0, 0, 2.25, 2.25, Math.min(0.62, inten * 0.38), 1.0, 0.35, 0.78, 1.0);
         if (!bestArc || inten > bestArc.intensity) {
           bestArc = { x: w.tipX, y: w.tipY, z: w.tipZ, intensity: inten };
         }
       }
 
-      // Physics for sparks flying out of this moving wire tip
       for (let si = 0; si < w.sparks.length; si++) {
         const sp = w.sparks[si];
         if (!sp.active) continue;
@@ -401,7 +398,7 @@ export function createLiveSparkingWires(fxConfig, {
 
         const prevX = sp.x, prevY = sp.y, prevZ = sp.z;
         const prevR = Math.hypot(prevX, prevY, prevZ);
-        const prevD = (sp.age > 0.18 && sp.vy < -0.5) ? sampleSceneDepth(prevX, prevY, prevZ) : 999.0;
+        const prevD = (sp.age > 0.16 && sp.vy < -0.5) ? sampleSceneDepth(prevX, prevY, prevZ) : 999.0;
 
         sp.vy -= 10.6 * dt;
         sp.vx *= dragAir; sp.vy *= dragAir; sp.vz *= dragAir;
@@ -409,7 +406,7 @@ export function createLiveSparkingWires(fxConfig, {
 
         const hitFloor = sp.y < floorY + 0.055;
         let hitObj = false;
-        if (!hitFloor && sp.age > 0.20 && sp.vy < -0.55 && sp.y < w.tipY - 0.55) {
+        if (!hitFloor && sp.age > 0.18 && sp.vy < -0.55 && sp.y < w.tipY - 0.50) {
           const curR = Math.hypot(sp.x, sp.y, sp.z);
           const curD = sampleSceneDepth(sp.x, sp.y, sp.z);
           if (prevR < prevD - 0.03 && curR >= curD - 0.08 && curD < 48.0) hitObj = true;
@@ -419,12 +416,12 @@ export function createLiveSparkingWires(fxConfig, {
           else { sp.x = prevX; sp.y = prevY + 0.035; sp.z = prevZ; }
           if (sp.vy < -0.65 && sp.bounces < 4) {
             const restit = 0.32 + 0.22 * nextRand(w);
-            const scatter = 1.6 + 0.85 * Math.min(2.4, Math.abs(sp.vy) * 0.24);
+            const scatter = 1.65 + 0.85 * Math.min(2.4, Math.abs(sp.vy) * 0.24);
             sp.vy = Math.abs(sp.vy) * restit;
             sp.vx = sp.vx * 0.62 + (nextRand(w) - 0.5) * scatter;
             sp.vz = sp.vz * 0.62 + (nextRand(w) - 0.5) * scatter;
             sp.bounces++;
-            sp.hitFlash = 0.075;
+            sp.hitFlash = 0.08;
             sp.hitX = sp.x; sp.hitY = sp.y; sp.hitZ = sp.z;
           } else {
             sp.vy = 0; sp.vx *= dragGround; sp.vz *= dragGround;
@@ -432,32 +429,34 @@ export function createLiveSparkingWires(fxConfig, {
         }
         if (sp.hitFlash > 0) {
           sp.hitFlash = Math.max(0, sp.hitFlash - dt);
-          const hf = sp.hitFlash / 0.075;
-          const sz = 0.14 + 0.14 * hf;
-          pushQ(sp.hitX, sp.hitY, sp.hitZ, 0, 0, 0, sz, sz, hf * 0.78, 1.0, 1.0, 0.86, 0.46);
+          const hf = sp.hitFlash / 0.08;
+          const sz = 0.16 + 0.16 * hf;
+          pushQ(sp.hitX, sp.hitY, sp.hitZ, 0, 0, 0, sz, sz, hf * 0.82, 1.0, 1.0, 0.86, 0.46);
         }
 
         const u = sp.age / sp.life;
         const fade = Math.max(0.0, 1.0 - Math.max(0.0, (u - 0.64) / 0.36));
         const spd = Math.hypot(sp.vx, sp.vy, sp.vz);
         const cr = 1.0;
-        const cg = Math.max(0.14, 0.94 - u * 0.74);
+        const cg = Math.max(0.14, 0.94 - u * 0.72);
         const cb = Math.max(0.02, 0.66 - u * 0.80);
         if (spd < 0.35) {
-          const coalSz = sp.width * (1.8 + 0.35 * Math.sin(t * 26.0 + si));
-          pushQ(sp.x, sp.y, sp.z, 0, 0, 0, coalSz, coalSz, fade * 0.92, 1.0, cr, cg, cb);
+          const coalSz = sp.width * (1.9 + 0.35 * Math.sin(t * 26.0 + si));
+          pushQ(sp.x, sp.y, sp.z, 0, 0, 0, coalSz, coalSz, fade * 0.94, 1.0, cr, cg, cb);
         } else {
-          pushQ(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, Math.max(0.055, spd * 0.054), fade * 0.96, 0.0, cr, cg, cb);
+          pushQ(sp.x, sp.y, sp.z, sp.vx, sp.vy, sp.vz, sp.width, Math.max(0.068, spd * 0.058), fade * 0.98, 0.0, cr, cg, cb);
         }
       }
     }
 
     wirePosAttr.needsUpdate = true;
-    sparkGeo.instanceCount = qi;
-    sPosAttr.needsUpdate = true;
-    sDirAttr.needsUpdate = true;
-    sSzAttr.needsUpdate = true;
-    sColAttr.needsUpdate = true;
+    if (sparksEnabled) {
+      sparkGeo.instanceCount = qi;
+      sPosAttr.needsUpdate = true;
+      sDirAttr.needsUpdate = true;
+      sSzAttr.needsUpdate = true;
+      sColAttr.needsUpdate = true;
+    }
   }
 
   return {

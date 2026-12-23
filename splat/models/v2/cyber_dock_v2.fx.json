@@ -599,57 +599,6 @@
       "sway": 0.52,
       "radius": 0.03,
       "dangle": false
-    },
-    {
-      "id": "dangle_right_spark",
-      "a": [
-        10.048,
-        2.648,
-        5.152
-      ],
-      "b": [
-        10.198,
-        0.048,
-        5.252
-      ],
-      "sag": 0.35,
-      "sway": 0.42,
-      "radius": 0.028,
-      "dangle": true
-    },
-    {
-      "id": "dangle_left_spark",
-      "a": [
-        -10.612,
-        2.904,
-        1.275
-      ],
-      "b": [
-        -10.462,
-        0.304,
-        1.375
-      ],
-      "sag": 0.35,
-      "sway": 0.4,
-      "radius": 0.028,
-      "dangle": true
-    },
-    {
-      "id": "dangle_left_outer",
-      "a": [
-        -6.62,
-        2.667,
-        6.36
-      ],
-      "b": [
-        -6.47,
-        0.067,
-        6.46
-      ],
-      "sag": 0.32,
-      "sway": 0.38,
-      "radius": 0.026,
-      "dangle": true
     }
   ],
   "drips": [
@@ -1328,43 +1277,56 @@
   ],
   "live_wires": [
     {
-      "id": "wire_front_left_rail",
+      "id": "wire_pink_sign_right",
       "anchor": [
-        -7.36,
-        0.44,
-        -11.34
+        9.96,
+        2.70,
+        5.02
       ],
-      "length": 1.65,
-      "radius": 0.042,
-      "sway": 0.44,
-      "freq": 1.65,
-      "rate": 1.35
+      "length": 2.65,
+      "radius": 0.072,
+      "sway": 0.68,
+      "freq": 1.42,
+      "rate": 1.65
     },
     {
       "id": "wire_front_right_rail",
       "anchor": [
-        7.53,
-        0.25,
-        -13.59
+        7.42,
+        0.35,
+        -13.35
       ],
-      "length": 1.75,
-      "radius": 0.045,
-      "sway": 0.48,
-      "freq": 1.48,
-      "rate": 1.30
+      "length": 2.25,
+      "radius": 0.076,
+      "sway": 0.62,
+      "freq": 1.52,
+      "rate": 1.55
     },
     {
-      "id": "wire_viaduct_right",
+      "id": "wire_front_left_rail",
       "anchor": [
-        16.24,
-        2.66,
-        -5.27
+        -7.28,
+        0.50,
+        -11.15
       ],
-      "length": 2.45,
-      "radius": 0.052,
-      "sway": 0.62,
-      "freq": 1.35,
-      "rate": 1.45
+      "length": 2.15,
+      "radius": 0.072,
+      "sway": 0.58,
+      "freq": 1.64,
+      "rate": 1.50
+    },
+    {
+      "id": "wire_left_viaduct",
+      "anchor": [
+        -10.48,
+        2.90,
+        1.32
+      ],
+      "length": 2.65,
+      "radius": 0.072,
+      "sway": 0.66,
+      "freq": 1.38,
+      "rate": 1.55
     }
   ],
   "viaduct_lamps": [
