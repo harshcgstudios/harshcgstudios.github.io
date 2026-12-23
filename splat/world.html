@@ -265,7 +265,7 @@
         </div>
         <div class="splash-body">
           <h2>Blade Runner · Blue-Hour Dusk</h2>
-          <p>Twilight cobalt sky, flickering neon magenta signboards with real grazing-angle wet reflections, moody steam &amp; arc sparks.</p>
+          <p>Twilight cobalt sky, glowing magenta neon signboards, warm sodium dock light, volumetric steam, arc sparks &amp; 3D audio.</p>
           <div class="splash-cta"><span>Enter Blue-Hour Dusk</span><span>→</span></div>
         </div>
       </button>
@@ -380,7 +380,7 @@
     import { createSpatialAudio } from "./audio-engine.js?v=6.0";
     import { createBlizzardFX } from "./fx-blizzard.js?v=6.2";
     import { createBlizzardAudio } from "./audio-blizzard.js?v=6.0";
-    import { createBluehourFX } from "./fx-bluehour.js?v=2.1";
+    import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
     import { createBluehourAudio } from "./audio-bluehour.js?v=1.0";
     import { createOrangeFX } from "./fx-orange.js?v=2.1";
     import { createOrangeAudio } from "./audio-orange.js?v=1.0";
@@ -478,7 +478,7 @@
     };
 
     const MODE_INFO = {
-      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: "FLICKER", sub: "V2 Ultra-Sharp 5.0M · Flickering Neon + Wet Reflections" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: null,      sub: "V2 Ultra-Sharp 5.0M · Live Steam, Wire Sparks & 3D Audio" },
       orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange 2K",  envBtn: "SHIMMER", sub: "V2 Ultra-Sharp 5.0M · Heat Shimmer + Fallout + Geiger" },
       blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard 2K",envBtn: "ICE FX",  sub: "Native-2K 3DGS · 3D Icicles + Swirling Snow + Arctic Wind" },
       rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",   sub: "Live SSR Puddles, Lightning & Synced 3D Thunder" },
@@ -494,7 +494,7 @@
     let activeMode = "bluehour";
     let loadedKind = null;
     let fxEnabled = true;
-    let envFxOn = { rain: true, bluehour: true, orange: true, blizzard: true };
+    let envFxOn = { rain: true, bluehour: false, orange: true, blizzard: true };
     let audioDesired = true;
     let entered = false;
     let loadToken = 0;

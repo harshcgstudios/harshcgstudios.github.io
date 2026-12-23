@@ -384,7 +384,7 @@
     import { SparkRenderer, SplatMesh, SparkControls } from "@sparkjsdev/spark";
     import { createCyberDockFX } from "./fx-engine.js?v=5.4";
     import { createSpatialAudio } from "./audio-engine.js?v=2.1";
-    import { createBluehourFX } from "./fx-bluehour.js?v=2.1";
+    import { createBluehourFX } from "./fx-bluehour.js?v=2.2";
     import { createBluehourAudio } from "./audio-bluehour.js?v=1.0";
     import { createOrangeFX } from "./fx-orange.js?v=2.1";
     import { createOrangeAudio } from "./audio-orange.js?v=1.0";
@@ -475,7 +475,7 @@
     const MODE_INFO = {
       day:      { kind: "day",      title: "Cyber-Dock · Daytime",           envBtn: null,      sub: "44-Cam Master · Live Steam, Smoke & Sparks" },
       rain:     { kind: "day",      title: "Cyber-Dock · Thunderstorm Rain", envBtn: "STORM",   sub: "Live SSR Puddles, Lightning & 3D Thunder" },
-      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: "FLICKER", sub: "V2 Ultra-Sharp 5.0M · Flickering Neon + Wet Reflections" },
+      bluehour: { kind: "bluehour", title: "Cyber-Dock · Blue-Hour Dusk 2K", envBtn: null,      sub: "V2 Ultra-Sharp 5.0M · Live Steam, Wire Sparks & 3D Audio" },
       orange:   { kind: "orange",   title: "Cyber-Dock · BR2049 Orange 2K",  envBtn: "SHIMMER", sub: "V2 Ultra-Sharp 5.0M · Heat Shimmer + Fallout + Geiger" },
       blizzard: { kind: "blizzard", title: "Cyber-Dock · Frozen Blizzard 2K",envBtn: "ICE FX",  sub: "2K 3DGS · 3D Icicles + Swirling Snow + Arctic Wind" },
     };
@@ -489,7 +489,7 @@
     let activeMode = "bluehour";
     let loadedKind = null;
     let fxEnabled = true;
-    let envFxOn = { rain: true, bluehour: true, orange: true, blizzard: true };
+    let envFxOn = { rain: true, bluehour: false, orange: true, blizzard: true };
     let audioDesired = true;
     let entered = false;
     let loadToken = 0;

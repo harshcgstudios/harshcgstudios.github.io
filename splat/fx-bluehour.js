@@ -1093,8 +1093,8 @@ export function createBluehourFX(fxConfig, {
   postScene.add(rainMesh);
 
   let enabled = true;
-  let duskEnabled = true;
-  let duskFactor = 1.0;
+  let duskEnabled = false;
+  let duskFactor = 0.0;
   let simTime = 0;
   let lastNeonFlicker = 1.0;
   let lastLeftFlicker = 1.0;
