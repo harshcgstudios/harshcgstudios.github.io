@@ -1,0 +1,56 @@
+{
+  "matrix": [
+    [
+      0.9999775094191469,
+      0.0038177304861801565,
+      -0.005514126387331051,
+      -0.16794546309786532
+    ],
+    [
+      0.0037243953840764774,
+      -0.9998512813175057,
+      -0.0168387685644094,
+      0.11267462688099839
+    ],
+    [
+      -0.005577592213817695,
+      0.01681785306385934,
+      -0.9998430128192219,
+      -0.9099893364760645
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "move_scale": 10.50438160867499,
+  "num_cameras": 7098,
+  "title": "Cyber-Dock 360° V2 · Blue-Hour Dusk Hyper-Detail",
+  "cameras": 38,
+  "splats_total": 5000000,
+  "sh_degree": 1,
+  "fx": "cyber_dock_v2.fx.json",
+  "depth": "cyber_dock_v2.depth_hi.bin",
+  "rain_mask": "cyber_dock_v2_rain_mask.webp",
+  "env_map": "v2_bluehour_env.webp",
+  "chunks": [
+    "bluehour_v2/part0.spz?v=v29lst",
+    "bluehour_v2/part1.spz?v=v29lst",
+    "bluehour_v2/part2.spz?v=v29lst",
+    "bluehour_v2/part3.spz?v=v29lst",
+    "bluehour_v2/part4.spz?v=v29lst",
+    "bluehour_v2/part5.spz?v=v29lst"
+  ],
+  "chunk_mib": [
+    15.82,
+    15.82,
+    15.81,
+    15.82,
+    15.82,
+    15.81
+  ],
+  "lights": "v2_bluehour_lights.json",
+  "ice_mask": "v2_blizzard_ice_mask.webp"
+}

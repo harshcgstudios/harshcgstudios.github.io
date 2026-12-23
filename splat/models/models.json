@@ -2,6 +2,19 @@
   "default": "troll_walk_4d",
   "models": [
     {
+      "id": "cyber_dock_v2",
+      "title": "Cyber-Dock 360° V2",
+      "badge": "V2 · 5X",
+      "meta": "V2 Hyper-Detail 3DGS · 1:1 Hub Arms · Clean-Plate VFX · Dusk · Orange · Blizzard · Rain · Day",
+      "thumb": "thumbs/cyber_dock_v2_360.webp",
+      "content": "../models/v2/day_v2.world.json?v=1",
+      "worldMeta": "../models/v2/day_v2.world.json?v=1",
+      "worldPage": "v2.html",
+      "sogstrot": "0,0,0",
+      "noanim": true,
+      "world": true
+    },
+    {
       "id": "cyber_dock_360",
       "title": "Cyber-Dock 360°",
       "badge": "360° · 5X",

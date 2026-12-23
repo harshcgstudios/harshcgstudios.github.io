@@ -588,7 +588,7 @@
                     if (customTitle) share.searchParams.set('title', customTitle);
                 } else if (modelId) {
                     share.searchParams.set('model', modelId);
-                    if (modelId === 'cyber_dock_360' && activeWorldMode) {
+                    if ((modelId === 'cyber_dock_360' || modelId === 'cyber_dock_v2') && activeWorldMode) {
                         share.searchParams.set('mode', activeWorldMode);
                     }
                 }
@@ -598,7 +598,7 @@
             window.addEventListener('message', (ev) => {
                 if (ev?.data?.type === 'cyberdock-mode' && typeof ev.data.mode === 'string') {
                     activeWorldMode = ev.data.mode;
-                    if (currentModelId === 'cyber_dock_360') {
+                    if (currentModelId === 'cyber_dock_360' || currentModelId === 'cyber_dock_v2') {
                         fullscreenLink.href = getShareUrl(currentModelId);
                     }
                 }
@@ -672,7 +672,7 @@
                 cleanupSpeedObserver = () => frameEl.removeEventListener('load', onLoad);
             };
 
-            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed, yup, world, worldMeta }) => {
+            const mountViewer = ({ id, title, meta, content, settings, sogstrot, noanim, speed, yup, world, worldMeta, worldPage }) => {
                 if (!isSafeUrl(content)) {
                     showError('Invalid splat content URL.');
                     return;
@@ -684,8 +684,9 @@
                 document.title = `${titleEl.textContent} — Harsh Borah`;
 
                 if (world && worldMeta && isSafeUrl(worldMeta)) {
-                    const worldUrl = new URL('world.html', window.location.href);
-                    worldUrl.searchParams.set('v', '7.1');
+                    const targetWorldPage = (worldPage && isSafeUrl(worldPage, window.location.href)) ? worldPage : 'world.html';
+                    const worldUrl = new URL(targetWorldPage, window.location.href);
+                    worldUrl.searchParams.set('v', '7.2');
                     const presetMode = pageUrl.searchParams.get('mode');
                     if (presetMode) worldUrl.searchParams.set('mode', presetMode);
                     const resolvedWorldMeta = new URL(worldMeta, new URL('viewer/index.html', window.location.href)).href;
